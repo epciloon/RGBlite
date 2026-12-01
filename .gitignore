@@ -1,0 +1,8 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Third-party binaries (OpenRGB portable copy, see HARDWARE.md for source + SHA256)
+tools/OpenRGB/

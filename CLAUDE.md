@@ -1,0 +1,60 @@
+# RGB Kontrol Uygulaması — Proje Özeti
+
+## Amaç
+Bir oyun bilgisayarı için hafif, tek parça bir RGB kontrol uygulaması.
+Mevcut üretici yazılımlarından (Armoury Crate, iCUE, Mystic Light vb.) memnun değil;
+bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
+
+## Mimari kararı
+- **Donanım katmanı: OpenRGB.** Cihaz protokolleri sıfırdan yazılmayacak.
+  OpenRGB arka planda SDK sunucusu olarak çalışır (varsayılan port 6742),
+  bizim uygulamamız bu SDK üzerinden cihazlara renk/mod gönderir.
+- **Bizim uygulama:** Windows sistem tepsisinde duran, düşük RAM/CPU kullanan bir istemci.
+  - Önerilen yığın: C# / .NET + OpenRGB.NET istemci kütüphanesi (WinForms tepsi uygulaması).
+  - Alternatif: Python + openrgb-python (daha hızlı prototip, ama dağıtımı daha ağır).
+  - Kesin seçim donanım testi sonrası kullanıcıyla birlikte yapılacak.
+
+## Güvenlik kuralları (önemli)
+- **SMBus/I2C'ye asla doğrudan yazma.** RAM ve anakart RGB'si SMBus üzerinden kontrol edilir;
+  yanlış adrese yazmak RAM SPD verisini bozabilir. Bu erişim yalnızca OpenRGB üzerinden yapılır.
+- Cihaz firmware'i güncelleme/flash işlemi yapma.
+- OpenRGB'nin SMBus için kurduğu düşük seviyeli sürücüyü (sürüme göre WinRing0 / PawnIO)
+  kurmadan önce kullanıcıya sor.
+- Üretici yazılımlarını kaldırmadan / servislerini kapatmadan önce kullanıcıya sor.
+  (Not: Bu yazılımlar arka planda çalışırken OpenRGB ile aynı cihaz için çakışır;
+  test öncesi kapatılmaları gerekebilir.)
+
+## İstenen özellikler (taslak — kullanıcıyla netleştirilecek)
+- Sistem tepsisi simgesi, Windows açılışında otomatik başlama, son profili uygulama
+- Profiller (ör. Oyun / Çalışma / Gece) ve kısayol tuşuyla geçiş
+- Statik renk + birkaç temel efekt (nefes, dalga, renk döngüsü)
+- Opsiyonel: CPU/GPU sıcaklığına göre renk, belirli bir oyun açılınca profil değiştirme
+
+## Güncel durum (2026-12-01)
+- Donanım ve test sonuçları: `HARDWARE.md`. Fare (ROG Keris II Origin) OpenRGB'de yok;
+  kendi HID sürücümüz var, protokol notları: `docs/keris2-protocol.md` (kaydetme komutu `50 03` asla gönderilmez).
+- Yığın seçildi: C# / .NET 8 WinForms, `src/RGBlight` (OpenRGB.NET + HidSharp). OpenRGB headless
+  (`--server --noautoconnect`) uygulama tarafından başlatılır; OpenRGB kopyası `tools/OpenRGB/`.
+- Kullanıcının önceliği: tüm cihazların senkron çalışması, "kasadan klavyeye, fareye akan" efekt,
+  LED bazlı boyama yapılabilen görsel düzenleyici (ilk sürümde var, donanımda doğrulandı).
+- Açık işler: ARGB fan LED sayılarının kalibrasyonu (şu an 120 tahmini), RAM için PawnIO (onay gerekli),
+  Armoury Crate / GCC'nin kalıcı olarak devre dışı bırakılması (onay gerekli), kısayol tuşları.
+
+## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)
+1. Donanım: anakart, RAM, GPU, kasa fanları / RGB kontrolcüsü, klavye, fare
+2. Windows 10 mu 11 mi
+3. Şu an hangi RGB yazılımları kurulu ve en çok neyden şikâyetçi
+4. Yukarıdaki özelliklerden hangileri öncelikli
+
+## İlk adımlar
+1. Donanımı tespit et (PowerShell: `Get-CimInstance Win32_BaseBoard`,
+   `Get-CimInstance Win32_PhysicalMemory | select Manufacturer,PartNumber`,
+   `Get-CimInstance Win32_VideoController`, `Get-PnpDevice -PresentOnly` ile USB HID cihazlar).
+2. Kurulu RGB yazılımlarını ve arka plan servislerini listele.
+3. Cihazların OpenRGB destek listesinde olup olmadığını kontrol et.
+4. Kullanıcı onayıyla OpenRGB'yi kur, SDK sunucusunu aç, her cihaza test rengi gönder.
+5. Çalışan cihazlar netleşince MVP: tepsi uygulaması + statik renk + profil kaydetme.
+
+## Çalışma şekli
+- Kullanıcı Türkçe konuşuyor; açıklamalar Türkçe, kod/yorumlar İngilizce olabilir.
+- Her donanım testinde kullanıcıya LED'lerde ne gördüğünü sor; görsel doğrulama esas.

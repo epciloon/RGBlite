@@ -1,0 +1,151 @@
+using HidSharp;
+using RGBlight.Core;
+
+namespace RGBlight.Devices;
+
+/// <summary>
+/// ASUS ROG Keris II Origin, driven directly over HID (OpenRGB 1.1 has no driver for it).
+/// Protocol (see docs/keris2-protocol.md): payload <c>51 28 zone 00 mode brightness R G B</c>,
+/// zones 0 logo / 1 scroll / 2 underglow / 3 all. Only the volatile "set" command is used —
+/// the save command (<c>50 03</c>) is never sent, so nothing is written to the mouse's memory.
+///   wired    0B05:1C0C, interface 0,           report ID 0x00, 65-byte reports
+///   wireless 0B05:1ACE (mouse receiver), MI_02 COL03, report ID 0x03, 64-byte reports
+/// </summary>
+public sealed class KerisMouseBackend : ILightBackend
+{
+    private const int AsusVid = 0x0B05, WiredPid = 0x1C0C, OmniPid = 0x1ACE;
+
+    private readonly Thread _thread;
+    private readonly AutoResetEvent _signal = new(false);
+    private volatile bool _running = true;
+    private readonly Fixture _fixture;
+    private readonly Rgb[] _pending = new Rgb[3];
+    private Rgb[] _sent;
+    private HidStream _stream;
+    private byte _reportId;
+    private int _reportLen;
+    private string _connection;
+
+    public string Name => "Keris II Origin";
+    public string Status { get; private set; } = "Aranıyor…";
+    public IReadOnlyList<Fixture> Fixtures { get; private set; } = Array.Empty<Fixture>();
+    public event Action FixturesChanged;
+
+    public KerisMouseBackend()
+    {
+        _fixture = new Fixture
+        {
+            Id = "keris2:mouse", Name = "ROG Keris II Origin", Kind = FixtureKind.Mouse, LedCount = 3,
+            LedNames = new[] { "Logo", "Tekerlek", "Alt ışık" }, Colors = new Rgb[3],
+        };
+        _thread = new Thread(Worker) { IsBackground = true, Name = "Keris backend" };
+    }
+
+    public void Start() => _thread.Start();
+
+    public void Submit()
+    {
+        lock (Engine.Sync)
+        {
+            if (_fixture.Colors == null || _fixture.Colors.Length < 3) return;
+            Array.Copy(_fixture.Colors, _pending, 3);
+        }
+        _signal.Set();
+    }
+
+    private void Worker()
+    {
+        while (_running)
+        {
+            try
+            {
+                if (_stream == null && !Open()) { _signal.WaitOne(5000); continue; }
+                _signal.WaitOne(3000);
+                if (!_running) break;
+
+                Rgb[] frame;
+                lock (Engine.Sync) frame = (Rgb[])_pending.Clone();
+                if (_sent != null && frame.AsSpan().SequenceEqual(_sent)) continue;
+
+                if (frame[0] == frame[1] && frame[1] == frame[2]) SendZone(3, frame[0]);
+                else for (byte z = 0; z < 3; z++) if (_sent == null || frame[z] != _sent[z]) SendZone(z, frame[z]);
+                _sent = frame;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Keris: {ex.GetType().Name}: {ex.Message} — reconnecting");
+                Close();
+                Status = "Bağlantı koptu, yeniden aranıyor…";
+                _signal.WaitOne(1000);
+            }
+        }
+        Close();
+    }
+
+    private void SendZone(byte zone, Rgb c)
+    {
+        var buf = new byte[_reportLen];
+        buf[0] = _reportId;
+        buf[1] = 0x51; buf[2] = 0x28; buf[3] = zone; buf[4] = 0x00;
+        buf[5] = 0x00;  // static
+        buf[6] = 100;   // brightness 0..100 (color is already scaled by the engine)
+        buf[7] = c.R; buf[8] = c.G; buf[9] = c.B;
+        _stream.Write(buf);
+        // The device echoes each command; reading it keeps the input queue empty and paces our writes.
+        try { _stream.Read(new byte[_reportLen]); } catch (TimeoutException) { }
+    }
+
+    private bool Open()
+    {
+        var all = DeviceList.Local.GetHidDevices(AsusVid).ToList();
+
+        // Prefer the cable when it's plugged in.
+        var wired = all.FirstOrDefault(d => d.ProductID == WiredPid && d.DevicePath.Contains("mi_00", StringComparison.OrdinalIgnoreCase)
+                                            && SafeMaxOut(d) == 65);
+        HidDevice target = wired;
+        if (target != null) { _reportId = 0x00; _reportLen = 65; _connection = "kablolu"; }
+        else
+        {
+            // Two Omni receivers share the PID; the keyboard's one exposes a LampArray (MI_04) interface.
+            var omni = all.Where(d => d.ProductID == OmniPid).ToList();
+            var keyboardSerials = omni.Where(d => d.DevicePath.Contains("mi_04", StringComparison.OrdinalIgnoreCase))
+                                      .Select(SafeSerial).Where(s => s != null).ToHashSet();
+            var candidates = omni.Where(d => d.DevicePath.Contains("mi_02&col03", StringComparison.OrdinalIgnoreCase)).ToList();
+            target = candidates.FirstOrDefault(d => SafeSerial(d) is string s && !keyboardSerials.Contains(s));
+            if (target == null && candidates.Count == 1 && keyboardSerials.Count == 0) target = candidates[0];
+            if (target != null) { _reportId = 0x03; _reportLen = SafeMaxOut(target) > 0 ? SafeMaxOut(target) : 64; _connection = "kablosuz"; }
+        }
+
+        if (target == null)
+        {
+            if (Fixtures.Count != 0) { Fixtures = Array.Empty<Fixture>(); FixturesChanged?.Invoke(); }
+            Status = "Fare bulunamadı";
+            return false;
+        }
+
+        if (!target.TryOpen(out _stream)) { Status = "Fare açılamadı (başka bir program kullanıyor olabilir)"; _stream = null; return false; }
+        _stream.ReadTimeout = 50;
+        _stream.WriteTimeout = 500;
+        _sent = null;
+        Status = $"Bağlı ({_connection})";
+        Log.Info($"Keris connected via {_connection}: {target.DevicePath}");
+        if (Fixtures.Count == 0) { lock (Engine.Sync) Fixtures = new[] { _fixture }; FixturesChanged?.Invoke(); }
+        return true;
+    }
+
+    private static int SafeMaxOut(HidDevice d) { try { return d.GetMaxOutputReportLength(); } catch { return 0; } }
+    private static string SafeSerial(HidDevice d) { try { return d.GetSerialNumber(); } catch { return null; } }
+
+    private void Close()
+    {
+        try { _stream?.Dispose(); } catch { }
+        _stream = null;
+    }
+
+    public void Dispose()
+    {
+        _running = false;
+        _signal.Set();
+        _thread.Join(2000);
+    }
+}

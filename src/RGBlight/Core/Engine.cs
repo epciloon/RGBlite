@@ -1,0 +1,142 @@
+using System.Diagnostics;
+using RGBlight.Devices;
+
+namespace RGBlight.Core;
+
+/// <summary>
+/// Renders the active theme into every fixture at a fixed frame rate and hands frames to the backends.
+/// Static themes are rendered once and then the loop idles (near-zero CPU).
+/// </summary>
+public sealed class Engine : IDisposable
+{
+    /// <summary>Guards config/theme/fixture state shared between the UI and the render thread.</summary>
+    public static readonly object Sync = new();
+
+    private readonly AppConfig _cfg;
+    private readonly List<ILightBackend> _backends;
+    private readonly Thread _thread;
+    private readonly AutoResetEvent _wake = new(false);
+    private volatile bool _running = true;
+    private volatile bool _dirty = true;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    public bool Paused { get; set; }
+    public IReadOnlyList<ILightBackend> Backends => _backends;
+
+    /// <summary>Raised after fixtures were added/removed (editor refreshes its scene).</summary>
+    public event Action FixturesChanged;
+
+    public Engine(AppConfig cfg, IEnumerable<ILightBackend> backends)
+    {
+        _cfg = cfg;
+        _backends = backends.ToList();
+        foreach (var b in _backends) b.FixturesChanged += OnFixturesChanged;
+        _thread = new Thread(Loop) { IsBackground = true, Name = "RGBlight render", Priority = ThreadPriority.BelowNormal };
+    }
+
+    public void Start()
+    {
+        foreach (var b in _backends) b.Start();
+        _thread.Start();
+    }
+
+    public IEnumerable<Fixture> AllFixtures => _backends.SelectMany(b => b.Fixtures);
+
+    /// <summary>Call after any theme/layout change so static themes are re-sent.</summary>
+    public void Invalidate() { _dirty = true; _wake.Set(); }
+
+    private void OnFixturesChanged()
+    {
+        lock (Sync)
+        {
+            foreach (var f in AllFixtures) EnsureLayout(f);
+        }
+        Invalidate();
+        FixturesChanged?.Invoke();
+    }
+
+    /// <summary>Creates a default layout entry for new fixtures and computes LED positions.</summary>
+    public void EnsureLayout(Fixture f)
+    {
+        if (!_cfg.Layout.TryGetValue(f.Id, out var l))
+        {
+            l = DefaultLayouts.For(f, _cfg.Layout.Count);
+            _cfg.Layout[f.Id] = l;
+            _cfg.Save();
+        }
+        f.ComputePositions(l);
+    }
+
+    private void Loop()
+    {
+        while (_running)
+        {
+            long frameStart = _clock.ElapsedMilliseconds;
+            bool animated = false;
+            try
+            {
+                if (!Paused)
+                {
+                    lock (Sync)
+                    {
+                        var theme = _cfg.CurrentTheme;
+                        animated = RenderAll(theme, _clock.Elapsed.TotalSeconds);
+                    }
+                    if (animated || _dirty)
+                    {
+                        _dirty = false;
+                        foreach (var b in _backends) b.Submit();
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Error("Render loop error", ex); }
+
+            if (animated)
+            {
+                int frameMs = 1000 / Math.Clamp(_cfg.Fps, 5, 60);
+                int sleep = frameMs - (int)(_clock.ElapsedMilliseconds - frameStart);
+                if (sleep > 0) _wake.WaitOne(sleep);
+            }
+            else
+            {
+                // Static scene: idle until something changes (re-render every 2 s just in case).
+                _wake.WaitOne(2000);
+            }
+        }
+    }
+
+    /// <summary>Renders every fixture. Returns true if anything is animated.</summary>
+    private bool RenderAll(Theme theme, double t)
+    {
+        bool animated = false;
+        double bright = Math.Clamp(theme.Brightness, 0, 100) / 100.0;
+        foreach (var f in AllFixtures)
+        {
+            if (f.Colors == null || f.Colors.Length != f.LedCount) f.Colors = new Rgb[f.LedCount];
+            theme.Fixtures.TryGetValue(f.Id, out var ft);
+            var effect = ft != null && ft.UseOwnEffect ? ft.Effect : theme.Global;
+            animated |= effect.IsAnimated;
+            var pos = f.Positions;
+            for (int i = 0; i < f.LedCount; i++)
+            {
+                Rgb c;
+                if (ft != null && ft.Painted.TryGetValue(i, out var hex)) c = Rgb.FromHex(hex);
+                else
+                {
+                    var p = i < pos.Length ? pos[i] : default;
+                    c = Effects.Render(effect, t, p.X, p.Y);
+                }
+                f.Colors[i] = bright >= 0.999 ? c : c.Scale(bright);
+            }
+        }
+        return animated;
+    }
+
+    public void Dispose()
+    {
+        _running = false;
+        _wake.Set();
+        _thread.Join(1000);
+        foreach (var b in _backends) b.Dispose();
+    }
+}

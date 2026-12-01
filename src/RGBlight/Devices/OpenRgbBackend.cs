@@ -1,0 +1,322 @@
+using System.Diagnostics;
+using System.Net.Sockets;
+using OpenRGB.NET;
+using RGBlight.Core;
+using Color = OpenRGB.NET.Color;
+
+namespace RGBlight.Devices;
+
+/// <summary>
+/// Talks to an OpenRGB SDK server (started headless by us if it isn't running) and exposes every
+/// zone of every OpenRGB device as a fixture. All SDK calls happen on one worker thread.
+/// </summary>
+public sealed class OpenRgbBackend : ILightBackend
+{
+    private sealed record ZoneTag(int DeviceIndex, int ZoneIndex, int LedOffset, string DeviceName, string ZoneName);
+
+    private readonly AppConfig _cfg;
+    private readonly Thread _thread;
+    private readonly AutoResetEvent _signal = new(false);
+    private volatile bool _running = true;
+    private volatile bool _frameReady;
+    private OpenRgbClient _client;
+    private Process _server;           // only set when we started the server ourselves
+    private Device[] _devices = Array.Empty<Device>();
+    private IReadOnlyList<Fixture> _fixtures = Array.Empty<Fixture>();
+    private Color[][] _pending = Array.Empty<Color[]>();  // per device, latest frame
+    private Color[][] _sent = Array.Empty<Color[]>();     // per device, last frame sent
+    private readonly Queue<(string Device, string Zone, int Size)> _resizeQueue = new();
+
+    public string Name => "OpenRGB";
+    public string Status { get; private set; } = "Başlatılıyor…";
+    public IReadOnlyList<Fixture> Fixtures => _fixtures;
+    public event Action FixturesChanged;
+
+    public OpenRgbBackend(AppConfig cfg)
+    {
+        _cfg = cfg;
+        _thread = new Thread(Worker) { IsBackground = true, Name = "OpenRGB backend" };
+    }
+
+    public void Start() => _thread.Start();
+
+    /// <summary>Queue an ARGB header resize. Needs a server restart (the SDK can't resize zones).</summary>
+    public void RequestResize(Fixture f, int size)
+    {
+        if (f.Tag is not ZoneTag z) return;
+        lock (_resizeQueue) _resizeQueue.Enqueue((z.DeviceName, z.ZoneName, size));
+        _signal.Set();
+    }
+
+    public void Submit()
+    {
+        var fixtures = _fixtures;
+        var pending = _pending;
+        lock (Engine.Sync)
+        {
+            foreach (var f in fixtures)
+            {
+                if (f.Tag is not ZoneTag z || f.Colors == null || z.DeviceIndex >= pending.Length) continue;
+                var dst = pending[z.DeviceIndex];
+                for (int i = 0; i < f.LedCount && z.LedOffset + i < dst.Length; i++)
+                {
+                    var c = f.Colors[i];
+                    dst[z.LedOffset + i] = new Color(c.R, c.G, c.B);
+                }
+            }
+        }
+        _frameReady = true;
+        _signal.Set();
+    }
+
+    private void Worker()
+    {
+        while (_running)
+        {
+            try
+            {
+                if (_client == null || !_client.Connected)
+                {
+                    if (!Connect()) { _signal.WaitOne(3000); continue; }
+                }
+
+                if (HasResizeWork()) { DoResizes(); continue; }
+
+                _signal.WaitOne(1000);
+                if (!_running) break;
+                if (HasResizeWork()) continue;
+                if (_frameReady)
+                {
+                    _frameReady = false;
+                    Flush();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("OpenRGB backend error", ex);
+                Status = "Bağlantı koptu, yeniden deneniyor…";
+                DisposeClient();
+                _signal.WaitOne(2000);
+            }
+        }
+        DisposeClient();
+        StopServer();
+    }
+
+    private bool HasResizeWork() { lock (_resizeQueue) return _resizeQueue.Count > 0; }
+
+    private bool Connect()
+    {
+        if (!PortOpen())
+        {
+            if (!StartServer()) return false;
+            for (int i = 0; i < 40 && !PortOpen(); i++) Thread.Sleep(250);
+            if (!PortOpen()) { Status = "OpenRGB sunucusu açılmadı"; return false; }
+            Thread.Sleep(1500); // let detection finish
+        }
+
+        DisposeClient();
+        _client = new OpenRgbClient("127.0.0.1", _cfg.OpenRgbPort, "RGBlight", true, 2000);
+        _devices = _client.GetAllControllerData();
+
+        var list = new List<Fixture>();
+        _pending = new Color[_devices.Length][];
+        _sent = new Color[_devices.Length][];
+        for (int d = 0; d < _devices.Length; d++)
+        {
+            var dev = _devices[d];
+            _pending[d] = new Color[dev.Leds.Length];
+            _sent[d] = null;
+            try { _client.SetCustomMode(d); } catch (Exception ex) { Log.Warn($"SetCustomMode({dev.Name}) failed: {ex.Message}"); }
+
+            int offset = 0;
+            for (int z = 0; z < dev.Zones.Length; z++)
+            {
+                var zone = dev.Zones[z];
+                int count = (int)zone.LedCount;
+                if (count > 0)
+                {
+                    var names = new string[count];
+                    for (int i = 0; i < count; i++) names[i] = offset + i < dev.Leds.Length ? dev.Leds[offset + i].Name : $"LED {i + 1}";
+                    list.Add(new Fixture
+                    {
+                        Id = $"orgb:{dev.Name}:{zone.Name}",
+                        Name = dev.Zones.Length > 1 ? $"{dev.Name} – {zone.Name}" : dev.Name,
+                        Kind = zone.Type switch { ZoneType.Matrix => FixtureKind.Matrix, ZoneType.Linear => FixtureKind.Linear, _ => count == 1 ? FixtureKind.Single : FixtureKind.Linear },
+                        LedCount = count,
+                        LedNames = names,
+                        Matrix = ToMatrix(zone),
+                        Resizable = zone.Type == ZoneType.Linear && zone.LedsMax > zone.LedsMin,
+                        MaxLeds = (int)zone.LedsMax,
+                        Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name),
+                        Colors = new Rgb[count],
+                    });
+                }
+                else if (zone.Type == ZoneType.Linear && zone.LedsMax > 0)
+                {
+                    // Unsized ARGB header: show it so the user can set its LED count.
+                    list.Add(new Fixture
+                    {
+                        Id = $"orgb:{dev.Name}:{zone.Name}", Name = $"{dev.Name} – {zone.Name} (LED sayısı 0)",
+                        Kind = FixtureKind.Linear, LedCount = 0, LedNames = Array.Empty<string>(), Resizable = true,
+                        MaxLeds = (int)zone.LedsMax, Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name), Colors = Array.Empty<Rgb>(),
+                    });
+                }
+                offset += count;
+            }
+        }
+
+        lock (Engine.Sync) _fixtures = list;
+        Status = $"Bağlı: {_devices.Length} cihaz";
+        Log.Info($"OpenRGB connected, devices: {string.Join(", ", _devices.Select(x => $"{x.Name} ({x.Leds.Length} LED)"))}");
+        FixturesChanged?.Invoke();
+        return true;
+    }
+
+    private static int[,] ToMatrix(Zone zone)
+    {
+        var mm = zone.MatrixMap;
+        if (zone.Type != ZoneType.Matrix || mm == null || mm.Height == 0 || mm.Width == 0) return null;
+        int rows = (int)mm.Height, cols = (int)mm.Width;
+        var m = new int[rows, cols];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+            {
+                uint v = mm.Matrix[r, c];
+                m[r, c] = v == uint.MaxValue ? -1 : (int)v;
+            }
+        return m;
+    }
+
+    private void Flush()
+    {
+        for (int d = 0; d < _pending.Length; d++)
+        {
+            var frame = _pending[d];
+            if (frame.Length == 0) continue;
+            var last = _sent[d];
+            if (last != null && frame.AsSpan().SequenceEqual(last)) continue;
+            _client.UpdateLeds(d, frame);
+            _sent[d] = (Color[])frame.Clone();
+        }
+    }
+
+    private void DoResizes()
+    {
+        var items = new List<(string Device, string Zone, int Size)>();
+        lock (_resizeQueue) while (_resizeQueue.Count > 0) items.Add(_resizeQueue.Dequeue());
+
+        string exe = ResolveOpenRgbPath();
+        if (exe != null && _server == null && PortOpen())
+        {
+            // A server from our own OpenRGB copy (e.g. left over from a previous run) may be killed safely.
+            foreach (var p in Process.GetProcessesByName("OpenRGB"))
+            {
+                try
+                {
+                    if (string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(3000); }
+                }
+                catch { }
+            }
+        }
+        if (exe == null || (_server == null && PortOpen()))
+        {
+            Status = "LED sayısı değiştirilemedi: OpenRGB başka bir yerden çalışıyor";
+            Log.Warn(Status);
+            return;
+        }
+
+        Status = "LED sayıları ayarlanıyor…";
+        // Map names to the current device/zone indices before the client goes away.
+        var args = new List<string> { "--noautoconnect" };
+        foreach (var it in items)
+        {
+            int d = Array.FindIndex(_devices, x => x.Name == it.Device);
+            if (d < 0) continue;
+            int z = Array.FindIndex(_devices[d].Zones, x => x.Name == it.Zone);
+            if (z < 0) continue;
+            args.AddRange(new[] { "--device", d.ToString(), "--zone", z.ToString(), "--size", it.Size.ToString() });
+            Log.Info($"Resize {it.Device}/{it.Zone} → {it.Size}");
+        }
+
+        DisposeClient();
+        StopServer();
+        RunOpenRgb(exe, args, waitMs: 30000);
+        // Next loop iteration reconnects (and restarts the server).
+    }
+
+    private bool PortOpen()
+    {
+        try
+        {
+            using var c = new TcpClient();
+            var t = c.ConnectAsync("127.0.0.1", _cfg.OpenRgbPort);
+            return t.Wait(300) && c.Connected;
+        }
+        catch { return false; }
+    }
+
+    private bool StartServer()
+    {
+        string exe = ResolveOpenRgbPath();
+        if (exe == null) { Status = "OpenRGB.exe bulunamadı"; Log.Warn(Status); return false; }
+        Status = "OpenRGB sunucusu başlatılıyor…";
+        _server = RunOpenRgb(exe, new[] { "--server", "--noautoconnect", "--server-port", _cfg.OpenRgbPort.ToString() }, waitMs: 0);
+        return _server != null;
+    }
+
+    private static Process RunOpenRgb(string exe, IEnumerable<string> args, int waitMs)
+    {
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = Path.GetDirectoryName(exe),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        try
+        {
+            var p = Process.Start(psi);
+            if (waitMs > 0 && p != null && !p.WaitForExit(waitMs)) { p.Kill(); Log.Warn("OpenRGB CLI timed out"); }
+            return p;
+        }
+        catch (Exception ex) { Log.Error("Starting OpenRGB failed", ex); return null; }
+    }
+
+    private void StopServer()
+    {
+        if (_server == null) return;
+        try { if (!_server.HasExited) { _server.Kill(); _server.WaitForExit(3000); } } catch { }
+        _server.Dispose();
+        _server = null;
+    }
+
+    private void DisposeClient()
+    {
+        try { _client?.Dispose(); } catch { }
+        _client = null;
+    }
+
+    /// <summary>Config path, then "OpenRGB" next to our exe, then the repo's tools folder.</summary>
+    public string ResolveOpenRgbPath()
+    {
+        if (!string.IsNullOrEmpty(_cfg.OpenRgbPath) && File.Exists(_cfg.OpenRgbPath)) return _cfg.OpenRgbPath;
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        string[] rel = { Path.Combine("OpenRGB", "OpenRGB.exe"), Path.Combine("tools", "OpenRGB", "OpenRGB Windows 64-bit", "OpenRGB.exe") };
+        for (int up = 0; dir != null && up < 7; up++, dir = dir.Parent)
+            foreach (var r in rel)
+            {
+                string p = Path.Combine(dir.FullName, r);
+                if (File.Exists(p)) return p;
+            }
+        return null;
+    }
+
+    public void Dispose()
+    {
+        _running = false;
+        _signal.Set();
+        _thread.Join(3000);
+    }
+}
