@@ -26,6 +26,7 @@ public sealed class OpenRgbBackend : ILightBackend
     private Color[][] _pending = Array.Empty<Color[]>();  // per device, latest frame
     private Color[][] _sent = Array.Empty<Color[]>();     // per device, last frame sent
     private readonly Queue<(string Device, string Zone, int Size)> _resizeQueue = new();
+    private long _lastCountCheck;
 
     public string Name => "OpenRGB";
     public string Status { get; private set; } = "Başlatılıyor…";
@@ -85,6 +86,18 @@ public sealed class OpenRgbBackend : ILightBackend
                 _signal.WaitOne(1000);
                 if (!_running) break;
                 if (HasResizeWork()) continue;
+
+                // Devices can appear later (late detection, USB re-plug): rebuild when the count changes.
+                if (Environment.TickCount64 - _lastCountCheck > 5000)
+                {
+                    _lastCountCheck = Environment.TickCount64;
+                    if (_client.GetControllerCount() != _devices.Length)
+                    {
+                        Log.Info("OpenRGB device list changed, reloading");
+                        DisposeClient();
+                        continue;
+                    }
+                }
                 if (_frameReady)
                 {
                     _frameReady = false;
@@ -117,6 +130,19 @@ public sealed class OpenRgbBackend : ILightBackend
 
         DisposeClient();
         _client = new OpenRgbClient("127.0.0.1", _cfg.OpenRgbPort, "RGBlight", true, 2000);
+
+        // The server accepts connections while device detection is still running (an elevated server
+        // probing SMBus takes a few seconds), so wait until the device count stops changing.
+        Status = "Cihazlar aranıyor…";
+        int last = -1, stable = 0;
+        for (int i = 0; i < 30 && stable < 3; i++)
+        {
+            int n = _client.GetControllerCount();
+            stable = n == last && n > 0 ? stable + 1 : 0;
+            last = n;
+            if (stable < 3) Thread.Sleep(700);
+        }
+        _lastCountCheck = Environment.TickCount64;
         _devices = _client.GetAllControllerData();
 
         var list = new List<Fixture>();
@@ -125,6 +151,16 @@ public sealed class OpenRgbBackend : ILightBackend
         for (int d = 0; d < _devices.Length; d++)
         {
             var dev = _devices[d];
+            // Identical devices (e.g. two RAM sticks both called "ENE DRAM") get their bus address appended,
+            // so each keeps its own layout and theme settings.
+            string devKey = dev.Name, devLabel = dev.Name;
+            if (_devices.Count(x => x.Name == dev.Name) > 1)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(dev.Location ?? "", @"address (0x[0-9A-Fa-f]+)");
+                string suffix = m.Success ? m.Groups[1].Value.ToLowerInvariant() : $"#{d}";
+                devKey = $"{dev.Name}@{suffix}";
+                devLabel = $"{dev.Name} ({suffix})";
+            }
             _pending[d] = new Color[dev.Leds.Length];
             _sent[d] = null;
             try { _client.SetCustomMode(d); } catch (Exception ex) { Log.Warn($"SetCustomMode({dev.Name}) failed: {ex.Message}"); }
@@ -140,8 +176,8 @@ public sealed class OpenRgbBackend : ILightBackend
                     for (int i = 0; i < count; i++) names[i] = offset + i < dev.Leds.Length ? dev.Leds[offset + i].Name : $"LED {i + 1}";
                     list.Add(new Fixture
                     {
-                        Id = $"orgb:{dev.Name}:{zone.Name}",
-                        Name = dev.Zones.Length > 1 ? $"{dev.Name} – {zone.Name}" : dev.Name,
+                        Id = $"orgb:{devKey}:{zone.Name}",
+                        Name = dev.Zones.Length > 1 ? $"{devLabel} – {zone.Name}" : devLabel,
                         Kind = zone.Type switch { ZoneType.Matrix => FixtureKind.Matrix, ZoneType.Linear => FixtureKind.Linear, _ => count == 1 ? FixtureKind.Single : FixtureKind.Linear },
                         LedCount = count,
                         LedNames = names,
@@ -157,7 +193,7 @@ public sealed class OpenRgbBackend : ILightBackend
                     // Unsized ARGB header: show it so the user can set its LED count.
                     list.Add(new Fixture
                     {
-                        Id = $"orgb:{dev.Name}:{zone.Name}", Name = $"{dev.Name} – {zone.Name} (LED sayısı 0)",
+                        Id = $"orgb:{devKey}:{zone.Name}", Name = $"{devLabel} – {zone.Name} (LED sayısı 0)",
                         Kind = FixtureKind.Linear, LedCount = 0, LedNames = Array.Empty<string>(), Resizable = true,
                         MaxLeds = (int)zone.LedsMax, Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name), Colors = Array.Empty<Rgb>(),
                     });
@@ -207,6 +243,7 @@ public sealed class OpenRgbBackend : ILightBackend
         lock (_resizeQueue) while (_resizeQueue.Count > 0) items.Add(_resizeQueue.Dequeue());
 
         string exe = ResolveOpenRgbPath();
+        if (_server == null && PortOpen() && TaskExists()) { EndTask(); WaitPortClosed(); }
         if (exe != null && _server == null && PortOpen())
         {
             // A server from our own OpenRGB copy (e.g. left over from a previous run) may be killed safely.
@@ -256,13 +293,47 @@ public sealed class OpenRgbBackend : ILightBackend
         catch { return false; }
     }
 
+    // RAM (SMBus via PawnIO) only works when OpenRGB runs elevated. tools/install-openrgb-task.ps1 registers
+    // this task once (admin) with "run with highest privileges"; RGBlight itself stays unprivileged and just
+    // starts/ends the task, so there is no UAC prompt on every launch.
+    private const string ServerTask = @"\RGBlight\OpenRGB Server";
+    private bool _startedViaTask;
+
     private bool StartServer()
     {
+        if (TaskExists())
+        {
+            Status = "OpenRGB sunucusu (yönetici) başlatılıyor…";
+            if (Schtasks("/Run", "/TN", ServerTask) == 0) { _startedViaTask = true; Log.Info("OpenRGB server started via scheduled task (elevated)"); return true; }
+            Log.Warn("Starting OpenRGB task failed, falling back to an unprivileged server (no RAM)");
+        }
         string exe = ResolveOpenRgbPath();
         if (exe == null) { Status = "OpenRGB.exe bulunamadı"; Log.Warn(Status); return false; }
         Status = "OpenRGB sunucusu başlatılıyor…";
         _server = RunOpenRgb(exe, new[] { "--server", "--noautoconnect", "--server-port", _cfg.OpenRgbPort.ToString() }, waitMs: 0);
         return _server != null;
+    }
+
+    private static bool TaskExists() => Schtasks("/Query", "/TN", ServerTask) == 0;
+    private static void EndTask() => Schtasks("/End", "/TN", ServerTask);
+
+    private void WaitPortClosed()
+    {
+        for (int i = 0; i < 40 && PortOpen(); i++) Thread.Sleep(250);
+    }
+
+    private static int Schtasks(params string[] args)
+    {
+        var psi = new ProcessStartInfo("schtasks.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        try
+        {
+            using var p = Process.Start(psi);
+            p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
+            p.WaitForExit(10000);
+            return p.ExitCode;
+        }
+        catch (Exception ex) { Log.Error("schtasks failed", ex); return -1; }
     }
 
     private static Process RunOpenRgb(string exe, IEnumerable<string> args, int waitMs)
@@ -286,6 +357,12 @@ public sealed class OpenRgbBackend : ILightBackend
 
     private void StopServer()
     {
+        if (_startedViaTask)
+        {
+            EndTask();
+            WaitPortClosed();
+            _startedViaTask = false;
+        }
         if (_server == null) return;
         try { if (!_server.HasExited) { _server.Kill(); _server.WaitForExit(3000); } } catch { }
         _server.Dispose();

@@ -9,7 +9,7 @@
 | Cihaz | Tanımlayıcı | Bağlantı | OpenRGB durumu |
 |---|---|---|---|
 | Anakart RGB (Gigabyte RGB Fusion 2, ITE) | USB 048D:5711 | USB HID | Belirsiz, test edilecek |
-| RAM: 2× G.SKILL F5-6400J3239G32G (32 GB, DDR5-6400) | Trident Z5 RGB (kullanıcı teyitli) | SMBus (PawnIO gerekebilir) | Belirsiz |
+| RAM: G.SKILL Trident Z5 RGB **beyaz**, kit `F5-6400J3239G32GX2-TZ5RW` (2×32 GB, DDR5-6400 CL32 1.40V) | Kullanıcı teyitli | SMBus (PawnIO gerekli) | Test edilecek |
 | GPU: Sapphire RX 9070 XT **Pure** | PCI 1002:7550, subsys 1DA2:3490 | I2C (GPU üzerinden) | Belirsiz |
 | Kasa fanları + CPU fanı (ARGB) | Anakart ARGB başlıkları (Fusion 2) — kullanıcı teyitli | 5V ARGB | Anakart desteğine bağlı |
 | Fare: ROG Keris II Origin | ROG Omni Receiver 0B05:1ACE | 2.4 GHz / BLE | Belirsiz |
@@ -42,7 +42,8 @@ Vendor servisleri durdurulmuş halde; algılanan kontrolcüler (CLI indeksleri b
 | `0` Sapphire RX 9070 XT Pure (1 LED, Nitro Glow V3) | Ekran kartı | ✅ çalışıyor |
 | `1` ROG OMNI RECEIVER (HID LampArray, 102 LED, "Keyboard") | Klavye | ✅ çalışıyor |
 | — (kendi kodumuz, bkz. `docs/keris2-protocol.md`) | Fare (Keris II Origin) | ✅ Omni alıcı üzerinden doğrudan HID ile çalışıyor (OpenRGB 1.1 desteklemiyor) |
-| — | RAM | ❌ PawnIO yok |
+| `ENE DRAM` @ SMBus `0x71` (8 LED) | RAM, anakartta **sol** modül | ✅ PawnIO 2.2.0 + yönetici OpenRGB ile çalışıyor |
+| `ENE DRAM` @ SMBus `0x73` (8 LED) | RAM, anakartta **sağ** modül | ✅ aynı |
 
 - ARGB bölgeleri varsayılan olarak **0 LED** geliyor; renk gitmesi için yeniden boyutlandırma şart.
 - **Kalibre edilmiş LED sayıları** (2026-12-01; OpenRGB `Configuration.json`'a kalıcı yazıldı):

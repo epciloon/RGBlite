@@ -4,5 +4,8 @@ obj/
 *.user
 .vs/
 
+# Machine-specific backups made by tools/*.ps1
+tools/backups/
+
 # Third-party binaries (OpenRGB portable copy, see HARDWARE.md for source + SHA256)
 tools/OpenRGB/

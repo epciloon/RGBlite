@@ -37,8 +37,18 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   (`--server --noautoconnect`) uygulama tarafından başlatılır; OpenRGB kopyası `tools/OpenRGB/`.
 - Kullanıcının önceliği: tüm cihazların senkron çalışması, "kasadan klavyeye, fareye akan" efekt,
   LED bazlı boyama yapılabilen görsel düzenleyici (ilk sürümde var, donanımda doğrulandı).
-- Açık işler: ARGB fan LED sayılarının kalibrasyonu (şu an 120 tahmini), RAM için PawnIO (onay gerekli),
-  Armoury Crate / GCC'nin kalıcı olarak devre dışı bırakılması (onay gerekli), kısayol tuşları.
+- Fan LED sayıları kalibre edildi (24 / 9 / 8). ASUS servisleri "Elle başlat"a alındı
+  (`tools/disable-asus-autostart.ps1`, geri alma: `restore-asus-autostart.ps1`). Gigabyte GCC +
+  EasyTuneEngineService fan kontrolü için bilerek açık bırakıldı (kullanıcı fan hızlarını GCC'den yönetiyor).
+- Akıllı Uygulama Denetimi (SAC) imzasız derlemeleri engelliyordu; kullanıcı 2026-12-01'de SAC'yi
+  kendisi kapattı. Yeniden açılamaz; ileride imzalı dağıtım gerekirse kod imzalama gündeme gelir.
+- RAM: PawnIO 2.2.0 kuruldu (kullanıcı onayıyla). PawnIO için OpenRGB yönetici olmalı:
+  `tools/install-openrgb-task.ps1` ile kayıtlı `\RGBlight\OpenRGB Server` görevi (tetikleyicisiz,
+  highest privileges) RGBlight tarafından `schtasks /Run` / `/End` ile yönetilir. RGBlight yetkisiz çalışır.
+  İki RAM aynı adla ("ENE DRAM") gelir; fixture kimliği SMBus adresiyle ayrılır (`@0x71` sol, `@0x73` sağ).
+- Otomatik başlatma şimdilik kapalı (kullanıcı kararı). Açılacağında: Run anahtarı + StartupApproved\Run=02 gerekli.
+- Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, otomatik başlatma
+  (kullanıcı şimdilik istemedi), uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)
 1. Donanım: anakart, RAM, GPU, kasa fanları / RGB kontrolcüsü, klavye, fare

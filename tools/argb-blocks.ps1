@@ -6,7 +6,8 @@ param(
     [int[]]$ZoneSizes = @(24, 40, 8, 1),
     [int]$Zone = 1,
     [int]$Block = 8,
-    [int]$Port = 6742
+    [int]$Port = 6742,
+    [int]$FirstColor = 0      # palette index of the first block (0 red, 1 green, 2 blue, 3 white, 4 yellow …)
 )
 
 $palette = @(
@@ -32,7 +33,7 @@ $ms = New-Object System.IO.MemoryStream; $bw = New-Object System.IO.BinaryWriter
 $bw.Write([uint32](4 + 2 + 4 * $total)); $bw.Write([uint16]$total)
 for ($i = 0; $i -lt $total; $i++) {
     if ($i -ge $start -and $i -lt $start + $ZoneSizes[$Zone]) {
-        $c = $palette[[Math]::Floor(($i - $start) / $Block) % $palette.Count]
+        $c = $palette[([Math]::Floor(($i - $start) / $Block) + $FirstColor) % $palette.Count]
     } else { $c = @(20, 20, 20) }
     $bw.Write([byte]$c[0]); $bw.Write([byte]$c[1]); $bw.Write([byte]$c[2]); $bw.Write([byte]0)
 }
