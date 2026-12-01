@@ -45,7 +45,13 @@ Vendor servisleri durdurulmuş halde; algılanan kontrolcüler (CLI indeksleri b
 | — | RAM | ❌ PawnIO yok |
 
 - ARGB bölgeleri varsayılan olarak **0 LED** geliyor; renk gitmesi için yeniden boyutlandırma şart.
-  Test için 120'şer ayarlandı (gerçek LED sayıları bilinmiyor; dalga efektleri için kalibre edilecek).
+- **Kalibre edilmiş LED sayıları** (2026-12-01; OpenRGB `Configuration.json`'a kalıcı yazıldı):
+  | Başlık | Donanım | LED |
+  |---|---|---|
+  | `ARGB_V2_1` | Kasa: Corsair 3500X, 3× RS120 ARGB (zincirleme, fan başına 8 — Corsair spec) | 24 |
+  | `ARGB_V2_2` | Thermalright Phantom Spirit 120 SE ARGB (TL-C12B-S V2) — renk bloklarıyla görsel olarak ölçüldü | 9 |
+  | `ARGB_V2_3` | Kasa arka fanı: 1× Corsair RS120 ARGB | 8 |
+  Kalibrasyon aracı: `tools/argb-blocks.ps1` (bir bölgeyi N'lik renk bloklarıyla boyar).
 - İki ayrı Omni alıcı var: `<klavye-alici-seri>` (klavye; MI_04 = LampArray) ve `<fare-alici-seri>` (fare; LampArray yok).
 - Fare kabloyla: USB `0B05:1C0C` (seri `<fare-alici-seri>`). OpenRGB HID'i görüyor ama kontrolcü kaydetmiyor;
   1.1 detektör listesinde yalnızca "ASUS ROG Keris" / "Keris Wireless (AimPoint)" var, Keris II Origin yok.
