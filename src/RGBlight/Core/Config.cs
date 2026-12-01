@@ -3,7 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace RGBlight.Core;
 
-public enum EffectType { Static, Breathing, Spectrum, RainbowWave, GradientFlow, Off }
+public enum EffectType
+{
+    Static, Breathing, Spectrum, RainbowWave, GradientFlow, Off,
+    StarryNight, Comet, FlashDash, Yoyo, Strobe, Rain, Ripple, Fire, Aurora, RotatingRainbow, Heartbeat,
+}
 
 /// <summary>Parameters of one effect. Interpreted by <see cref="Effects"/>.</summary>
 public class EffectSpec
@@ -16,13 +20,18 @@ public class EffectSpec
     public double Scale { get; set; } = 1.0;
     /// <summary>Flow direction in degrees: 0 = left→right, 90 = top→bottom.</summary>
     public double Angle { get; set; } = 0;
+    /// <summary>How many particles / how busy the effect is, 0..1 (stars, rain…).</summary>
+    public double Density { get; set; } = 0.5;
+    /// <summary>Size of a feature (comet tail, star glow…), 0..1.</summary>
+    public double Size { get; set; } = 0.3;
 
     public EffectSpec Clone() => new()
     {
         Type = Type, Colors = new List<string>(Colors), Speed = Speed, Scale = Scale, Angle = Angle,
+        Density = Density, Size = Size,
     };
 
-    [JsonIgnore] public bool IsAnimated => Type is EffectType.Breathing or EffectType.Spectrum or EffectType.RainbowWave or EffectType.GradientFlow;
+    [JsonIgnore] public bool IsAnimated => Type is not (EffectType.Static or EffectType.Off);
 }
 
 /// <summary>Per-fixture settings inside a theme.</summary>
@@ -86,6 +95,9 @@ public class AppConfig
     public int OpenRgbPort { get; set; } = 6742;
     public bool EnableMouse { get; set; } = true;
     public int Fps { get; set; } = 30;
+    /// <summary>Per-device frame-rate caps (OpenRGB device key → fps). Slow links (wireless LampArray
+    /// keyboards) look smoother with fewer, evenly spaced frames than with dropped ones.</summary>
+    public Dictionary<string, int> DeviceFps { get; set; } = new();
     public string ActiveTheme { get; set; } = "Akış";
     public List<Theme> Themes { get; set; } = new();
     public Dictionary<string, FixtureLayout> Layout { get; set; } = new();
@@ -164,6 +176,11 @@ public class AppConfig
             Name = "Gece",
             Global = new EffectSpec { Type = EffectType.Breathing, Colors = new() { "#6A00FF" }, Speed = 0.4 },
             Brightness = 25,
+        };
+        yield return new Theme
+        {
+            Name = "Yıldızlı gece",
+            Global = new EffectSpec { Type = EffectType.StarryNight, Colors = new() { "#FFFFFF", "#7FB8FF", "#B26BFF" }, Speed = 1, Density = 0.35, Size = 0.4 },
         };
         yield return new Theme
         {

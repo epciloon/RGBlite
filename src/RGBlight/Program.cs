@@ -1,4 +1,6 @@
 using RGBlight.UI;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Markup;
 
 namespace RGBlight;
 
@@ -10,10 +12,17 @@ internal static class Program
         using var mutex = new Mutex(true, @"Local\RGBlight.SingleInstance", out bool created);
         if (!created) return; // already running in the tray
 
-        ApplicationConfiguration.Initialize();
         Log.Info("RGBlight starting");
-        bool openEditor = args.Contains("--editor");
-        Application.Run(new TrayApp(openEditor));
+        System.Windows.Forms.Application.EnableVisualStyles();
+
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Dark });
+        app.Resources.MergedDictionaries.Add(new ControlsDictionary());
+        app.DispatcherUnhandledException += (_, e) => { Log.Error("UI error", e.Exception); e.Handled = true; };
+
+        using var host = new AppHost(app);
+        host.Start(openWindow: args.Contains("--editor"));
+        app.Run();
         Log.Info("RGBlight exited");
     }
 }

@@ -1,0 +1,208 @@
+<ui:FluentWindow x:Class="RGBlight.UI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:local="clr-namespace:RGBlight.UI"
+    Title="RGBlight" Width="1460" Height="880" MinWidth="1120" MinHeight="680"
+    WindowStartupLocation="CenterScreen"
+    ExtendsContentIntoTitleBar="True"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round">
+
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,0,0,10" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="Margin" Value="2,10,0,6" />
+        </Style>
+        <Style x:Key="ToolToggle" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="RGBlight" />
+
+        <Grid Grid.Row="1" Margin="12,4,12,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="380" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Themes ===== -->
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Temalar" Style="{StaticResource Heading}" />
+
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <ui:Button x:Name="NewThemeButton" Icon="{ui:SymbolIcon Add24}" ToolTip="Yeni tema" Margin="0,0,6,0" />
+                            <ui:Button x:Name="CopyThemeButton" Icon="{ui:SymbolIcon Copy24}" ToolTip="Kopyala" Margin="0,0,6,0" />
+                            <ui:Button x:Name="RenameThemeButton" Icon="{ui:SymbolIcon Rename24}" ToolTip="Yeniden adlandır" Margin="0,0,6,0" />
+                            <ui:Button x:Name="DeleteThemeButton" Icon="{ui:SymbolIcon Delete24}" ToolTip="Sil" />
+                        </StackPanel>
+                        <Grid>
+                            <TextBlock Text="Parlaklık" Style="{StaticResource Label}" />
+                            <TextBlock x:Name="BrightnessValue" HorizontalAlignment="Right" Opacity="0.7" FontSize="12" Margin="0,10,2,6" />
+                        </Grid>
+                        <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" />
+                        <ui:ToggleSwitch x:Name="PauseSwitch" Content="Efektleri duraklat" Margin="0,12,0,0" />
+                    </StackPanel>
+
+                    <ListBox x:Name="ThemeList" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,6">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <local:EffectPreview Spec="{Binding Global}" Dots="16" Height="14" Width="220" HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- ===== Scene ===== -->
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="4,0,4,8" LastChildFill="False">
+                        <RadioButton x:Name="ToolMove" Style="{StaticResource ToolToggle}" GroupName="tool" IsChecked="True">
+                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowMove24" Margin="0,0,6,0" /><TextBlock Text="Taşı" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ToolPaint" Style="{StaticResource ToolToggle}" GroupName="tool">
+                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="PaintBrush24" Margin="0,0,6,0" /><TextBlock Text="Boya" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ToolErase" Style="{StaticResource ToolToggle}" GroupName="tool">
+                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Eraser24" Margin="0,0,6,0" /><TextBlock Text="Sil" /></StackPanel>
+                        </RadioButton>
+
+                        <Border x:Name="PaintSwatch" Width="30" Height="30" CornerRadius="15" Margin="10,0,8,0" Cursor="Hand"
+                                BorderBrush="#50FFFFFF" BorderThickness="1.5" ToolTip="Boya rengi" />
+                        <TextBlock Text="Fırça" VerticalAlignment="Center" Opacity="0.7" Margin="4,0,6,0" />
+                        <Slider x:Name="BrushSlider" Width="110" Minimum="5" Maximum="80" Value="15" VerticalAlignment="Center" />
+
+                        <ui:Button x:Name="ClearPaintButton" DockPanel.Dock="Right" Content="Boyayı temizle" Icon="{ui:SymbolIcon Delete24}">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="ClearSelectedPaint" Header="Seçili cihazın boyası" />
+                                    <MenuItem x:Name="ClearAllPaint" Header="Tüm boya" />
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
+                    </DockPanel>
+
+                    <Border x:Name="SceneHost" Grid.Row="1" CornerRadius="10" ClipToBounds="True" />
+
+                    <ItemsControl x:Name="StatusList" Grid.Row="2" Margin="4,8,4,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="12" Padding="10,4" Margin="0,0,8,0" Background="#18FFFFFF">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="{Binding Dot}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Text}" FontSize="12" Opacity="0.85" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+
+            <!-- ===== Inspector ===== -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0" Padding="6,10,6,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,6">
+                        <RadioButton x:Name="PageEffect" Style="{StaticResource ToolToggle}" GroupName="page" IsChecked="True">
+                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Sparkle24" Margin="0,0,6,0" /><TextBlock Text="Efekt" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="PageDevice" Style="{StaticResource ToolToggle}" GroupName="page">
+                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="DeveloperBoard24" Margin="0,0,6,0" /><TextBlock Text="Cihaz" /></StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                        <ScrollViewer x:Name="EffectPage" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,10,0">
+                            <StackPanel>
+                                <TextBlock Text="Tüm cihazlar" Style="{StaticResource Heading}" />
+                                <ContentControl x:Name="GlobalFxHost" />
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="DevicePage" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,10,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="DeviceTitle" Style="{StaticResource Heading}" Margin="2,0,0,2" TextWrapping="Wrap" />
+                                <TextBlock x:Name="DeviceSub" Opacity="0.65" FontSize="12" Margin="2,0,0,8" TextWrapping="Wrap" />
+                                <StackPanel x:Name="DevicePanel">
+                                    <TextBlock Text="Görünen ad" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="DeviceLabel" PlaceholderText="Cihaz adı" />
+
+                                    <TextBlock Text="Yerleşim" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="ShapeCombo" />
+
+                                    <StackPanel x:Name="RingRow">
+                                        <TextBlock Text="Zincirdeki fan sayısı" Style="{StaticResource Label}" />
+                                        <ComboBox x:Name="RingCombo" />
+                                    </StackPanel>
+
+                                    <ui:ToggleSwitch x:Name="ReverseSwitch" Content="LED sırasını ters çevir" Margin="0,12,0,0" />
+
+                                    <StackPanel x:Name="LedRow">
+                                        <TextBlock Text="LED sayısı" Style="{StaticResource Label}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:TextBox x:Name="LedCountBox" Width="90" />
+                                            <ui:Button x:Name="ApplyLedButton" Content="Uygula" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="FpsRow">
+                                        <Grid>
+                                            <TextBlock Text="Güncelleme hızı (kare/sn)" Style="{StaticResource Label}" />
+                                            <TextBlock x:Name="FpsValue" HorizontalAlignment="Right" Opacity="0.7" FontSize="12" Margin="0,10,2,6" />
+                                        </Grid>
+                                        <Slider x:Name="FpsSlider" Minimum="5" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" />
+                                        <TextBlock Text="Takılma görürseniz düşürün; kablosuz cihazlar düzenli ama daha seyrek karelerle daha akıcı görünür."
+                                                   TextWrapping="Wrap" Opacity="0.55" FontSize="11" Margin="2,4,0,0" />
+                                    </StackPanel>
+
+                                    <Separator Margin="0,16,0,8" Opacity="0.3" />
+                                    <ui:ToggleSwitch x:Name="OwnFxSwitch" Content="Bu cihaz kendi efektini kullansın" Margin="0,4,0,8" />
+                                    <ContentControl x:Name="DeviceFxHost" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

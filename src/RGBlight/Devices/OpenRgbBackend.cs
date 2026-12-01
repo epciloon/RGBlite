@@ -12,7 +12,7 @@ namespace RGBlight.Devices;
 /// </summary>
 public sealed class OpenRgbBackend : ILightBackend
 {
-    private sealed record ZoneTag(int DeviceIndex, int ZoneIndex, int LedOffset, string DeviceName, string ZoneName);
+    private sealed record ZoneTag(int DeviceIndex, int ZoneIndex, int LedOffset, string DeviceName, string ZoneName, string DevKey);
 
     private readonly AppConfig _cfg;
     private readonly Thread _thread;
@@ -27,6 +27,10 @@ public sealed class OpenRgbBackend : ILightBackend
     private Color[][] _sent = Array.Empty<Color[]>();     // per device, last frame sent
     private readonly Queue<(string Device, string Zone, int Size)> _resizeQueue = new();
     private long _lastCountCheck;
+    private long[] _lastSend = Array.Empty<long>();
+    private string[] _devKeys = Array.Empty<string>();
+    private int[] _defaultFps = Array.Empty<int>();
+    private int _retryMs;
 
     public string Name => "OpenRGB";
     public string Status { get; private set; } = "Başlatılıyor…";
@@ -83,7 +87,7 @@ public sealed class OpenRgbBackend : ILightBackend
 
                 if (HasResizeWork()) { DoResizes(); continue; }
 
-                _signal.WaitOne(1000);
+                _signal.WaitOne(_retryMs > 0 ? _retryMs : 1000);
                 if (!_running) break;
                 if (HasResizeWork()) continue;
 
@@ -98,10 +102,10 @@ public sealed class OpenRgbBackend : ILightBackend
                         continue;
                     }
                 }
-                if (_frameReady)
+                if (_frameReady || _retryMs > 0)
                 {
                     _frameReady = false;
-                    Flush();
+                    _retryMs = Flush();   // > 0 when a capped device still has a newer frame waiting
                 }
             }
             catch (Exception ex)
@@ -148,6 +152,9 @@ public sealed class OpenRgbBackend : ILightBackend
         var list = new List<Fixture>();
         _pending = new Color[_devices.Length][];
         _sent = new Color[_devices.Length][];
+        _lastSend = new long[_devices.Length];
+        _devKeys = new string[_devices.Length];
+        _defaultFps = new int[_devices.Length];
         for (int d = 0; d < _devices.Length; d++)
         {
             var dev = _devices[d];
@@ -163,6 +170,10 @@ public sealed class OpenRgbBackend : ILightBackend
             }
             _pending[d] = new Color[dev.Leds.Length];
             _sent[d] = null;
+            _devKeys[d] = devKey;
+            // Wireless HID LampArray keyboards can't take 30 full frames a second; fewer, evenly spaced
+            // frames look smoother than dropped ones.
+            _defaultFps[d] = (dev.Description ?? "").Contains("LampArray", StringComparison.OrdinalIgnoreCase) ? 15 : 30;
             try { _client.SetCustomMode(d); } catch (Exception ex) { Log.Warn($"SetCustomMode({dev.Name}) failed: {ex.Message}"); }
 
             int offset = 0;
@@ -184,7 +195,7 @@ public sealed class OpenRgbBackend : ILightBackend
                         Matrix = ToMatrix(zone),
                         Resizable = zone.Type == ZoneType.Linear && zone.LedsMax > zone.LedsMin,
                         MaxLeds = (int)zone.LedsMax,
-                        Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name),
+                        Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name, devKey),
                         Colors = new Rgb[count],
                     });
                 }
@@ -195,7 +206,7 @@ public sealed class OpenRgbBackend : ILightBackend
                     {
                         Id = $"orgb:{devKey}:{zone.Name}", Name = $"{devLabel} – {zone.Name} (LED sayısı 0)",
                         Kind = FixtureKind.Linear, LedCount = 0, LedNames = Array.Empty<string>(), Resizable = true,
-                        MaxLeds = (int)zone.LedsMax, Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name), Colors = Array.Empty<Rgb>(),
+                        MaxLeds = (int)zone.LedsMax, Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name, devKey), Colors = Array.Empty<Rgb>(),
                     });
                 }
                 offset += count;
@@ -224,17 +235,48 @@ public sealed class OpenRgbBackend : ILightBackend
         return m;
     }
 
-    private void Flush()
+    /// <summary>Sends changed frames, respecting each device's frame-rate cap.
+    /// Returns ms until a held-back frame is due (0 when nothing is waiting).</summary>
+    private int Flush()
     {
+        long now = Environment.TickCount64;
+        int retry = 0;
         for (int d = 0; d < _pending.Length; d++)
         {
             var frame = _pending[d];
             if (frame.Length == 0) continue;
             var last = _sent[d];
             if (last != null && frame.AsSpan().SequenceEqual(last)) continue;
+
+            int interval = 1000 / Math.Clamp(MaxFps(d), 1, 60);
+            long due = _lastSend[d] + interval - 2;
+            if (now < due)
+            {
+                int wait = (int)(due - now);
+                retry = retry == 0 ? wait : Math.Min(retry, wait);
+                continue;
+            }
             _client.UpdateLeds(d, frame);
             _sent[d] = (Color[])frame.Clone();
+            _lastSend[d] = now;
         }
+        return retry;
+    }
+
+    // ---- per-device frame-rate caps -------------------------------------------------------------
+    private int MaxFps(int d)
+    {
+        if (d < _devKeys.Length && _cfg.DeviceFps.TryGetValue(_devKeys[d], out int fps)) return fps;
+        return d < _defaultFps.Length ? _defaultFps[d] : 30;
+    }
+
+    /// <summary>Frame-rate cap for the OpenRGB device behind a fixture, or null if it isn't an OpenRGB fixture.</summary>
+    public int? GetMaxFps(Fixture f) => f.Tag is ZoneTag z ? MaxFps(z.DeviceIndex) : null;
+
+    public void SetMaxFps(Fixture f, int fps)
+    {
+        if (f.Tag is not ZoneTag z) return;
+        lock (Engine.Sync) _cfg.DeviceFps[z.DevKey] = Math.Clamp(fps, 1, 60);
     }
 
     private void DoResizes()

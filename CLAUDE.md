@@ -47,6 +47,16 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   highest privileges) RGBlight tarafından `schtasks /Run` / `/End` ile yönetilir. RGBlight yetkisiz çalışır.
   İki RAM aynı adla ("ENE DRAM") gelir; fixture kimliği SMBus adresiyle ayrılır (`@0x71` sol, `@0x73` sağ).
 - Otomatik başlatma şimdilik kapalı (kullanıcı kararı). Açılacağında: Run anahtarı + StartupApproved\Run=02 gerekli.
+- Arayüz WPF + WPF-UI 3.0.5 (Fluent, koyu, Mica) ile yeniden yazıldı: `UI/MainWindow.xaml`
+  (temalar | canlı sahne | efekt/cihaz paneli), `EffectPanel`, `EffectPreview`, `SceneView`, `ColorPickerWindow`.
+  Tepsi: `UI/AppHost.cs` (WinForms NotifyIcon). Pencere açıkken ~250 MB RAM.
+- Efekt kataloğu `Core/EffectCatalog.cs` + `Core/Effects.cs`: 17 efekt (Aura Sync tanımlarından esinlenip
+  kendimiz yazdık: Yıldızlı gece, Kuyruklu yıldız, Flaş ve koşu, Yoyo, Çakar, Yağmur, Halka dalgası,
+  Ateş, Kuzey ışıkları, Dönen gökkuşağı, Kalp atışı…). Müzik / sıcaklık / tuş tepkili efektler henüz yok.
+- Kablosuz klavye (LampArray) 30 fps'de takılıyordu → cihaz başına fps sınırı (`DeviceFps`, klavye
+  varsayılan 15), Cihaz sekmesinden ayarlanabilir. Kullanıcı: "daha iyi".
+- **Sıradaki (kullanıcı, 2026-12-01):** "uygulama düzeni konusunda problemlerimiz var, yarın bakalım" —
+  önce kullanıcıya hangi düzen sorunlarını gördüğünü sor.
 - Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, otomatik başlatma
   (kullanıcı şimdilik istemedi), uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 

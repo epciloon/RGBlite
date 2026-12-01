@@ -124,7 +124,7 @@ public sealed class Engine : IDisposable
                 else
                 {
                     var p = i < pos.Length ? pos[i] : default;
-                    c = Effects.Render(effect, t, p.X, p.Y);
+                    c = Effects.Render(effect, t, p.X, p.Y, unchecked(f.Seed + i * 7919));
                 }
                 f.Colors[i] = bright >= 0.999 ? c : c.Scale(bright);
             }

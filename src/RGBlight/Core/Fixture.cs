@@ -32,6 +32,20 @@ public class Fixture
 
     public Fixture() { }
 
+    private int? _seed;
+    /// <summary>Stable (across runs) number derived from the id, used to randomise per-LED effects.</summary>
+    public int Seed => _seed ??= StableHash(Id);
+
+    private static int StableHash(string s)
+    {
+        unchecked
+        {
+            uint h = 2166136261;
+            foreach (char ch in s ?? "") { h ^= ch; h *= 16777619; }
+            return (int)h;
+        }
+    }
+
     public FixtureShape DefaultShape => Kind switch
     {
         FixtureKind.Single => FixtureShape.Single,
