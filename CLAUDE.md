@@ -54,9 +54,9 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Otomatik başlatma: oturum açma görevi (`tools/install-autostart-task.ps1`, kullanıcı yönetici olarak çalıştırdı);
   tepsi menüsü yalnızca `AppConfig.AutoStart` değerini değiştirir. Gerçek açılışta doğrulandı (2026-12-03).
 - Kapanış/uyku: `Engine.Blackout()` tüm LED'lere siyah gönderir (anakart kapalıyken son kareyi göstermeye devam ediyor).
-  Gerçek kapanışta kullanıcı gözle doğruladı (2026-12-03); uyku yolu henüz denenmedi.
+  Gerçek kapanışta kullanıcı gözle doğruladı (2026-12-03); uyku yolunu da kullanıcı doğruladı.
 - RAM (2026-12-03): açılıştan sonra senkron değildi; SetCustomMode yeniden gönderilince kullanıcı "aynı renk" dedi (sebep muhtemelen
-  GCC, kanıtlanmadı). `OpenRgbBackend.ReclaimRam` kontrolü 10/30/60/120. sn'de, sonra 5 dk'da bir geri alır. Açılışta denenmedi.
+  GCC, kanıtlanmadı). `OpenRgbBackend.ReclaimRam` kontrolü 10/30/60/120. sn'de, sonra 5 dk'da bir geri alır. Gerçek açılışta kullanıcı doğruladı.
 - Arayüz (2026-12-03, G-Helper'dan esinlenen sade düzen; GPL kodu kopyalanmadı): `UI/MainWindow.cs` dar tek sütun
   (tema → efekt → parlaklık → cihaz kutuları), `DeviceWindow.cs` cihaz penceresi, `DevicePreview.cs` canlı ve boyanabilir çizim,
   `LayoutWindow.cs` yerleşim. Klavye tuş düzeni: `Core/KeyboardLayout.cs` (Scope II 96, ISO, Türkçe Q; efekt konumları da bunu kullanır).
@@ -69,15 +69,16 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   Ateş, Kuzey ışıkları, Dönen gökkuşağı, Kalp atışı…). Müzik / sıcaklık / tuş tepkili efektler henüz yok.
 - Klavye hızı (2026-12-03, `tools/lamparray-speed.ps1` ile ölçüldü): MinUpdateInterval 33 ms, ama tam kare (13 HID raporu) 39 ms → en fazla
   ~25 fps. OpenRGB aralığa uymuyor. Motor 44 fps (`FrameRate`), klavye + RAM 22 fps (her ikinci kare); `PreciseTimer` ile düzenli.
-  Klavyede 25 üstü engelli (kullanıcı 30 yapmıştı, kareler atlanıyordu). Günlük: "Keyboard frame interval". Kullanıcı: kablosuzda hâlâ takılıyor.
+  Klavyede 25 üstü engelli (kullanıcı 30 yapmıştı, kareler atlanıyordu). Günlük: "Keyboard frame interval". (Eski LampArray yolu; yerini aşağıdaki sürücü aldı.)
 - Kablo denemesi (2026-12-03): LampArray kabloda da 39 ms/kare; ama OpenRGB kabloda klavyeyi ayrıca `1AAE` ASUS yoluyla görüyor
-  (101 LED, 44 fps) ve kullanıcı "akıcı" dedi → darboğaz LampArray yolu. Kablosuzda sıradaki deneme (ONAY BEKLİYOR): alıcı MI_02 COL02,
+  (101 LED, 44 fps) ve kullanıcı "akıcı" dedi → darboğaz LampArray yolu. Kablosuzda kullanılan komut: alıcı MI_02 COL02,
   rapor 0x02, `C0 81 adet 00 (led,R,G,B)…` en çok 14 LED/paket (G-Helper'dan bilinen biçim); kaydetme `50 55` ASLA gönderilmez.
 - Kablosuz klavye sürücüsü (2026-12-03, kullanıcı onayıyla denendi, betikte "akıcı"): `Devices/ScopeKeyboardBackend.cs`, ASUS `C0 81` komutu,
   kare 32 ms, ~28 fps, 6000 paket kayıpsız. Yalnızca LampArray autonomous modda görünür (özellik raporu 6, değer 1; OpenRGB algılaması bunu
   kapatır, bağlanınca yeniden gönderilir). `50 55` (kaydet) ASLA. Geri dönüş: config `DirectKeyboard=false`. Motor 56 fps, RAM 28.
-  Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki 17. LED'e bu yolla ulaşılamıyor. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru).
+  Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki 17. LED'e bu yolla ulaşılamıyor. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru; yeniden açılıştan ve uyku sonrası da iyi).
 - Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
+- Fare senkronu (2026-12-03): kullanıcı "Akış"ta fare senkron değil dedi; motor 30→56 olunca başladığı sanılıyor. Fare 28 fps yapılınca kullanıcı "uyumlu" dedi; 28 üstüne çıkarma. DPI yazma kullanıcı isteğiyle sonraya kaldı.
 - Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)

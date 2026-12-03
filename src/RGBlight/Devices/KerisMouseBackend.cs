@@ -72,12 +72,14 @@ public sealed class KerisMouseBackend : ILightBackend
 
     private void Worker()
     {
+        int sentSeq = -10;
         while (_running)
         {
             try
             {
                 if (_stream == null && !Open()) { _signal.WaitOne(5000); continue; }
-                _signal.WaitOne(3000);
+                // Same rhythm as the keyboard: every second engine frame, or the last one when no more arrive.
+                bool more = _signal.WaitOne(60);
                 if (!_running) break;
                 if (_infoWanted)
                 {
@@ -86,9 +88,12 @@ public sealed class KerisMouseBackend : ILightBackend
                     InfoChanged?.Invoke();
                 }
 
+                if (more && Volatile.Read(ref _submitted) - sentSeq < 2) continue;
+
                 Rgb[] frame;
                 int batch;
                 lock (Engine.Sync) { frame = (Rgb[])_pending.Clone(); batch = _submitted; }
+                sentSeq = batch;
                 if (_forceResend) { _forceResend = false; _sent = null; }
                 if (_sent != null && frame.AsSpan().SequenceEqual(_sent)) { Volatile.Write(ref _flushed, batch); continue; }
 
