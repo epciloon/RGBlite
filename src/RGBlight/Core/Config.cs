@@ -94,6 +94,8 @@ public class AppConfig
     public string OpenRgbPath { get; set; }
     public int OpenRgbPort { get; set; } = 6742;
     public bool EnableMouse { get; set; } = true;
+    /// <summary>Checked when the logon task starts us with --autostart; false = exit right away.</summary>
+    public bool AutoStart { get; set; } = true;
     public int Fps { get; set; } = 30;
     /// <summary>Per-device frame-rate caps (OpenRGB device key → fps). Slow links (wireless LampArray
     /// keyboards) look smoother with fewer, evenly spaced frames than with dropped ones.</summary>
@@ -125,6 +127,13 @@ public class AppConfig
     {
         try
         {
+            string legacy = Path.Combine(Log.LegacyDir, "config.json");
+            if (!File.Exists(FilePath) && File.Exists(legacy))
+            {
+                Directory.CreateDirectory(Log.Dir);
+                File.Copy(legacy, FilePath); // one-time move; the old file stays as a backup
+                Log.Info("Config copied from " + legacy);
+            }
             if (File.Exists(FilePath))
             {
                 var cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(FilePath), JsonOpts);

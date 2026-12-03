@@ -1,3 +1,4 @@
+using RGBlight.Core;
 using RGBlight.UI;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Markup;
@@ -6,13 +7,27 @@ namespace RGBlight;
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetProcessShutdownParameters(uint level, uint flags);
+
     [STAThread]
     private static void Main(string[] args)
     {
         using var mutex = new Mutex(true, @"Local\RGBlight.SingleInstance", out bool created);
-        if (!created) return; // already running in the tray
+        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RGBlight.Show");
+        if (!created)
+        {
+            if (!args.Contains("--autostart")) show.Set(); // already running: ask that instance to open its window
+            return;
+        }
 
-        Log.Info("RGBlight starting");
+        bool autostart = args.Contains("--autostart");
+        if (autostart && !AppConfig.Load().AutoStart) return;
+
+        // Get told about shutdown before OpenRGB (default level 0x280) is closed, so we can still turn the lights off.
+        SetProcessShutdownParameters(0x3FF, 0);
+
+        Log.Info(autostart ? "RGBlight starting (autostart)" : "RGBlight starting");
         System.Windows.Forms.Application.EnableVisualStyles();
 
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
@@ -22,6 +37,19 @@ internal static class Program
 
         using var host = new AppHost(app);
         host.Start(openWindow: args.Contains("--editor"));
+        app.SessionEnding += (_, e) =>
+        {
+            Log.Info($"Session ending ({e.ReasonSessionEnding}), turning lights off");
+            host.Engine.Blackout();
+        };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend) host.Engine.Blackout();
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume) host.Engine.EndBlackout();
+        };
+        ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(host.OpenWindow), null, -1, false);
+        if (args.Contains("--all"))
+            _ = Task.Delay(12000).ContinueWith(_ => app.Dispatcher.BeginInvoke(host.OpenAllDevices));
         app.Run();
         Log.Info("RGBlight exited");
     }

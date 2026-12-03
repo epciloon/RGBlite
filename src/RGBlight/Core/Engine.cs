@@ -21,6 +21,7 @@ public sealed class Engine : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     public bool Paused { get; set; }
+    private volatile bool _blackout;
     public IReadOnlyList<ILightBackend> Backends => _backends;
 
     /// <summary>Raised after fixtures were added/removed (editor refreshes its scene).</summary>
@@ -44,6 +45,30 @@ public sealed class Engine : IDisposable
 
     /// <summary>Call after any theme/layout change so static themes are re-sent.</summary>
     public void Invalidate() { _dirty = true; _wake.Set(); }
+
+    /// <summary>Turns every LED off and waits until the hardware got it. The motherboard keeps powering the
+    /// ARGB headers after shutdown and keeps showing the last frame, so that frame must be black.</summary>
+    public void Blackout()
+    {
+        lock (Sync)
+        {
+            _blackout = true;
+            foreach (var f in AllFixtures) if (f.Colors != null) Array.Clear(f.Colors);
+        }
+        foreach (var b in _backends) b.Submit();
+        bool ok = true;
+        foreach (var b in _backends) ok &= b.Drain(1200);
+        Thread.Sleep(400); // OpenRGB hands frames to its own per-device threads; give them time to finish
+        Log.Info(ok ? "Blackout sent" : "Blackout timed out on at least one device");
+    }
+
+    /// <summary>Undoes <see cref="Blackout"/> (after resume from sleep).</summary>
+    public void EndBlackout()
+    {
+        _blackout = false;
+        foreach (var b in _backends) b.ForceResend();
+        Invalidate();
+    }
 
     private void OnFixturesChanged()
     {
@@ -75,10 +100,11 @@ public sealed class Engine : IDisposable
             bool animated = false;
             try
             {
-                if (!Paused)
+                if (!Paused && !_blackout)
                 {
                     lock (Sync)
                     {
+                        if (_blackout) continue;
                         var theme = _cfg.CurrentTheme;
                         animated = RenderAll(theme, _clock.Elapsed.TotalSeconds);
                     }

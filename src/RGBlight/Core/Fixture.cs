@@ -76,7 +76,15 @@ public class Fixture
                 break;
 
             case FixtureShape.Grid:
-                if (Matrix != null)
+                if (KeyboardLayout.For(this) is { } keys)
+                {
+                    for (int i = 0; i < n; i++) pts[i] = new PointF(x + w / 2, y + h / 2);
+                    foreach (var k in keys)
+                        for (int j = 0; j < k.Leds.Length; j++)
+                            pts[k.Leds[j]] = new PointF((float)(x + w * (k.X + k.W * (j + 0.5) / k.Leds.Length) / KeyboardLayout.Width),
+                                                        (float)(y + h * (k.Y + k.H / 2) / KeyboardLayout.Height));
+                }
+                else if (Matrix != null)
                 {
                     int rows = Matrix.GetLength(0), cols = Matrix.GetLength(1);
                     for (int i = 0; i < n; i++) pts[i] = new PointF(x + w / 2, y + h / 2);

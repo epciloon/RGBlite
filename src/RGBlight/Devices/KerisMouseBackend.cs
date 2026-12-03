@@ -21,6 +21,8 @@ public sealed class KerisMouseBackend : ILightBackend
     private readonly Fixture _fixture;
     private readonly Rgb[] _pending = new Rgb[3];
     private Rgb[] _sent;
+    private int _submitted, _flushed;   // frame counters, see Drain
+    private volatile bool _forceResend;
     private HidStream _stream;
     private byte _reportId;
     private int _reportLen;
@@ -49,9 +51,24 @@ public sealed class KerisMouseBackend : ILightBackend
         {
             if (_fixture.Colors == null || _fixture.Colors.Length < 3) return;
             Array.Copy(_fixture.Colors, _pending, 3);
+            _submitted++;
         }
         _signal.Set();
     }
+
+    public bool Drain(int timeoutMs)
+    {
+        long end = Environment.TickCount64 + timeoutMs;
+        int target = Volatile.Read(ref _submitted);
+        while (_stream != null && Volatile.Read(ref _flushed) - target < 0)
+        {
+            if (Environment.TickCount64 > end) return false;
+            Thread.Sleep(5);
+        }
+        return true;
+    }
+
+    public void ForceResend() => _forceResend = true;
 
     private void Worker()
     {
@@ -64,12 +81,15 @@ public sealed class KerisMouseBackend : ILightBackend
                 if (!_running) break;
 
                 Rgb[] frame;
-                lock (Engine.Sync) frame = (Rgb[])_pending.Clone();
-                if (_sent != null && frame.AsSpan().SequenceEqual(_sent)) continue;
+                int batch;
+                lock (Engine.Sync) { frame = (Rgb[])_pending.Clone(); batch = _submitted; }
+                if (_forceResend) { _forceResend = false; _sent = null; }
+                if (_sent != null && frame.AsSpan().SequenceEqual(_sent)) { Volatile.Write(ref _flushed, batch); continue; }
 
                 if (frame[0] == frame[1] && frame[1] == frame[2]) SendZone(3, frame[0]);
                 else for (byte z = 0; z < 3; z++) if (_sent == null || frame[z] != _sent[z]) SendZone(z, frame[z]);
                 _sent = frame;
+                Volatile.Write(ref _flushed, batch);
             }
             catch (Exception ex)
             {

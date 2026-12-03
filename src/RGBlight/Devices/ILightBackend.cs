@@ -16,4 +16,9 @@ public interface ILightBackend : IDisposable
     void Start();
     /// <summary>Called by the engine after it has written new colors into the fixtures.</summary>
     void Submit();
+
+    /// <summary>Waits until everything submitted so far has been sent to the hardware (or the timeout passes).</summary>
+    bool Drain(int timeoutMs);
+    /// <summary>Forgets what was sent last, so the next frame is sent even if it looks unchanged.</summary>
+    void ForceResend();
 }

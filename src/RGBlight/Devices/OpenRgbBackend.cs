@@ -31,6 +31,8 @@ public sealed class OpenRgbBackend : ILightBackend
     private string[] _devKeys = Array.Empty<string>();
     private int[] _defaultFps = Array.Empty<int>();
     private int _retryMs;
+    private int _submitted, _flushed;   // frame counters, see Drain
+    private volatile bool _forceResend;
 
     public string Name => "OpenRGB";
     public string Status { get; private set; } = "Başlatılıyor…";
@@ -70,9 +72,24 @@ public sealed class OpenRgbBackend : ILightBackend
                 }
             }
         }
+        Interlocked.Increment(ref _submitted);
         _frameReady = true;
         _signal.Set();
     }
+
+    public bool Drain(int timeoutMs)
+    {
+        long end = Environment.TickCount64 + timeoutMs;
+        int target = Volatile.Read(ref _submitted);
+        while (Volatile.Read(ref _flushed) - target < 0)
+        {
+            if (Environment.TickCount64 > end) return false;
+            Thread.Sleep(5);
+        }
+        return true;
+    }
+
+    public void ForceResend() => _forceResend = true;
 
     private void Worker()
     {
@@ -102,10 +119,15 @@ public sealed class OpenRgbBackend : ILightBackend
                         continue;
                     }
                 }
+                if (Environment.TickCount64 >= _nextReclaim) ReclaimRam();
+
                 if (_frameReady || _retryMs > 0)
                 {
                     _frameReady = false;
+                    int batch = Volatile.Read(ref _submitted);
+                    if (_forceResend) { _forceResend = false; Array.Clear(_sent); }
                     _retryMs = Flush();   // > 0 when a capped device still has a newer frame waiting
+                    if (_retryMs == 0) Volatile.Write(ref _flushed, batch);
                 }
             }
             catch (Exception ex)
@@ -118,6 +140,30 @@ public sealed class OpenRgbBackend : ILightBackend
         }
         DisposeClient();
         StopServer();
+    }
+
+    // Vendor software (GIGABYTE Control Center) may put the RAM back into its own lighting mode after we took
+    // control, most likely while it starts up at logon. OpenRGB can't see that, so take control again: quickly
+    // at first, then every 5 minutes. Goes through OpenRGB like everything else that touches SMBus.
+    private static readonly int[] ReclaimDelays = { 10_000, 20_000, 30_000, 60_000 };
+    private int _reclaims;
+    private long _nextReclaim = long.MaxValue;
+
+    private void ScheduleReclaim() =>
+        _nextReclaim = Environment.TickCount64 + (_reclaims < ReclaimDelays.Length ? ReclaimDelays[_reclaims] : 300_000);
+
+    private void ReclaimRam()
+    {
+        for (int d = 0; d < _devices.Length; d++)
+        {
+            if (_devices[d].Type != DeviceType.Dram) continue;
+            _client.SetCustomMode(d);
+            _sent[d] = null; // resend the current frame
+        }
+        _frameReady = true;
+        if (_reclaims < ReclaimDelays.Length) Log.Info("RAM control re-taken");
+        _reclaims++;
+        ScheduleReclaim();
     }
 
     private bool HasResizeWork() { lock (_resizeQueue) return _resizeQueue.Count > 0; }
@@ -216,6 +262,8 @@ public sealed class OpenRgbBackend : ILightBackend
         lock (Engine.Sync) _fixtures = list;
         Status = $"Bağlı: {_devices.Length} cihaz";
         Log.Info($"OpenRGB connected, devices: {string.Join(", ", _devices.Select(x => $"{x.Name} ({x.Leds.Length} LED)"))}");
+        _reclaims = 0;
+        ScheduleReclaim();
         FixturesChanged?.Invoke();
         return true;
     }

@@ -32,6 +32,7 @@ public sealed class AppHost : IDisposable
         _tray = new WF.NotifyIcon { Icon = MakeIcon(), Text = "RGBlight", Visible = true, ContextMenuStrip = _menu };
         _tray.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) OpenWindow(); };
         _menu.Opening += (_, _) => BuildMenu();
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); lock (Engine.Sync) Config.Save(); };
         BuildMenu();
     }
 
@@ -59,9 +60,23 @@ public sealed class AppHost : IDisposable
         }
         _menu.Items.Add(new WF.ToolStripSeparator());
         _menu.Items.Add("Aç…", null, (_, _) => OpenWindow());
+        bool task = Startup.TaskInstalled;
+        var auto = new WF.ToolStripMenuItem((task && Config.AutoStart ? "✓  " : "     ") + (task ? "Windows ile başlat" : "Windows ile başlat (kurulmamış)")) { Enabled = task };
+        auto.Click += (_, _) => { Config.AutoStart = !Config.AutoStart; Config.Save(); };
+        _menu.Items.Add(auto);
         _menu.Items.Add(Engine.Paused ? "Efektleri sürdür" : "Efektleri duraklat", null, (_, _) => TogglePause());
         _menu.Items.Add(new WF.ToolStripSeparator());
         _menu.Items.Add("Çıkış", null, (_, _) => Exit());
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
+
+    /// <summary>Call after any edit: redraws the lights now and saves shortly after the last change.</summary>
+    public void Touch()
+    {
+        Engine.Invalidate();
+        _saveTimer.Stop();
+        _saveTimer.Start();
     }
 
     public void TogglePause()
@@ -92,6 +107,8 @@ public sealed class AppHost : IDisposable
             _window.Activate();
         }
     }
+
+    public void OpenAllDevices() => _window?.OpenAll();
 
     public void Exit()
     {

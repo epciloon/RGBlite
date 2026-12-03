@@ -1,10 +1,13 @@
 namespace RGBlight;
 
-/// <summary>Tiny file logger (%APPDATA%\RGBlight\rgblight.log), truncated when it grows past 1 MB.</summary>
+/// <summary>Tiny file logger (.rgblight/rgblight.log in the user profile), truncated when it grows past 1 MB.</summary>
 public static class Log
 {
     private static readonly object Gate = new();
-    public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RGBlight");
+    // Deliberately outside AppData: processes started from a packaged (MSIX) app get a private copy of AppData,
+    // which gave us two diverging configs depending on who launched RGBlight.
+    public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".rgblight");
+    public static readonly string LegacyDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RGBlight");
     private static readonly string FilePath = Path.Combine(Dir, "rgblight.log");
 
     public static void Info(string msg) => Write("INFO", msg);

@@ -1,47 +1,27 @@
-using Microsoft.Win32;
+using System.Diagnostics;
 
 namespace RGBlight.Core;
 
 /// <summary>
-/// "Start with Windows" via the per-user Run key (no admin rights needed).
-/// Recent Windows 11 builds only launch Run entries that are also marked enabled under
-/// Explorer\StartupApproved\Run (the list Task Manager's "Startup apps" edits), so both are written.
+/// "Start with Windows" uses a logon task registered once by tools/install-autostart-task.ps1
+/// (the per-user Run key was skipped by Windows on this machine even when enabled).
+/// The task always runs "RGBlight.exe --autostart"; <see cref="AppConfig.AutoStart"/> decides whether we stay open,
+/// so switching it on/off needs no admin rights.
 /// </summary>
 public static class Startup
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-    private const string ValueName = "RGBlight";
+    private static bool? _installed;
 
-    // First byte 0x02 = enabled, 0x03 = disabled (rest is a timestamp, zero is fine).
-    private static readonly byte[] Enabled = { 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    public static bool TaskInstalled => _installed ??= Query();
 
-    private static string Command => $"\"{Environment.ProcessPath}\"";
-
-    public static bool IsEnabled
+    private static bool Query()
     {
-        get
+        try
         {
-            using var run = Registry.CurrentUser.OpenSubKey(RunKey);
-            if (run?.GetValue(ValueName) is not string s || s != Command) return false;
-            using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey);
-            return approved?.GetValue(ValueName) is not byte[] b || b.Length == 0 || b[0] == 0x02;
+            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", @"/Query /TN ""\RGBlight\Autostart""")
+            { UseShellExecute = false, CreateNoWindow = true });
+            return p.WaitForExit(5000) && p.ExitCode == 0;
         }
-    }
-
-    public static void Set(bool enabled)
-    {
-        using var run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true) ?? Registry.CurrentUser.CreateSubKey(RunKey);
-        using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true) ?? Registry.CurrentUser.CreateSubKey(ApprovedKey);
-        if (enabled)
-        {
-            run.SetValue(ValueName, Command);
-            approved.SetValue(ValueName, Enabled, RegistryValueKind.Binary);
-        }
-        else
-        {
-            run.DeleteValue(ValueName, throwOnMissingValue: false);
-            approved.DeleteValue(ValueName, throwOnMissingValue: false);
-        }
+        catch (Exception ex) { Log.Error("Autostart task query failed", ex); return false; }
     }
 }

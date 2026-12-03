@@ -46,19 +46,30 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   `tools/install-openrgb-task.ps1` ile kayıtlı `\RGBlight\OpenRGB Server` görevi (tetikleyicisiz,
   highest privileges) RGBlight tarafından `schtasks /Run` / `/End` ile yönetilir. RGBlight yetkisiz çalışır.
   İki RAM aynı adla ("ENE DRAM") gelir; fixture kimliği SMBus adresiyle ayrılır (`@0x71` sol, `@0x73` sağ).
-- Otomatik başlatma şimdilik kapalı (kullanıcı kararı). Açılacağında: Run anahtarı + StartupApproved\Run=02 gerekli.
-- Arayüz WPF + WPF-UI 3.0.5 (Fluent, koyu, Mica) ile yeniden yazıldı: `UI/MainWindow.xaml`
-  (temalar | canlı sahne | efekt/cihaz paneli), `EffectPanel`, `EffectPreview`, `SceneView`, `ColorPickerWindow`.
-  Tepsi: `UI/AppHost.cs` (WinForms NotifyIcon). Pencere açıkken ~250 MB RAM.
+- **MSIX tuzağı (2026-12-03):** Claude masaüstü paketli uygulama; buradan başlatılan süreçler AppData ve HKCU yazmalarını
+  pakete özel kopyaya yapar (Run anahtarının atlanmasının muhtemel sebebi). Bu yüzden ayar + günlük artık
+  `%USERPROFILE%\.rgblight`. Uygulamayı buradan değil `schtasks /Run /TN "\RGBlight\Autostart"` ile başlat.
+  İki kopya 2026-12-03 birleştirildi (temalar yeni, klavye/fare/CPU yerleri eski); yedekler aynı klasörde:
+  `config-before-merge.json`, `config-2026-12-01.json`.
+- Otomatik başlatma: oturum açma görevi (`tools/install-autostart-task.ps1`, kullanıcı yönetici olarak çalıştırdı);
+  tepsi menüsü yalnızca `AppConfig.AutoStart` değerini değiştirir. Gerçek açılışta doğrulandı (2026-12-03).
+- Kapanış/uyku: `Engine.Blackout()` tüm LED'lere siyah gönderir (anakart kapalıyken son kareyi göstermeye devam ediyor).
+  Gerçek kapanışta kullanıcı gözle doğruladı (2026-12-03); uyku yolu henüz denenmedi.
+- RAM (2026-12-03): açılıştan sonra senkron değildi; SetCustomMode yeniden gönderilince kullanıcı "aynı renk" dedi (sebep muhtemelen
+  GCC, kanıtlanmadı). `OpenRgbBackend.ReclaimRam` kontrolü 10/30/60/120. sn'de, sonra 5 dk'da bir geri alır. Açılışta denenmedi.
+- Arayüz (2026-12-03, G-Helper'dan esinlenen sade düzen; GPL kodu kopyalanmadı): `UI/MainWindow.cs` dar tek sütun
+  (tema → efekt → parlaklık → cihaz kutuları), `DeviceWindow.cs` cihaz penceresi, `DevicePreview.cs` canlı ve boyanabilir çizim,
+  `LayoutWindow.cs` yerleşim. Klavye tuş düzeni: `Core/KeyboardLayout.cs` (Scope II 96, ISO, Türkçe Q; efekt konumları da bunu kullanır).
+  Pencere testi: `RGBlight.exe --editor --all`. İkinci kez çalıştırmak açık uygulamanın penceresini gösterir.
+- Fare ayarları (sonraki adım): G-Helper Keris II Origin'i destekliyor (4 DPI kademesi, 100–42000, 125–1000 Hz, kalkış mesafesi,
+  açı, pil, uyku). Omni alıcı eşleşmesi doğrulandı (fare 0x1C0E, klavye 0x1AB0). G-Helper her ayardan sonra `50 03` ile farenin
+  hafızasına kaydediyor; bizde `50 03` yasak → göndermeden önce kullanıcı onayı şart.
 - Efekt kataloğu `Core/EffectCatalog.cs` + `Core/Effects.cs`: 17 efekt (Aura Sync tanımlarından esinlenip
   kendimiz yazdık: Yıldızlı gece, Kuyruklu yıldız, Flaş ve koşu, Yoyo, Çakar, Yağmur, Halka dalgası,
   Ateş, Kuzey ışıkları, Dönen gökkuşağı, Kalp atışı…). Müzik / sıcaklık / tuş tepkili efektler henüz yok.
 - Kablosuz klavye (LampArray) 30 fps'de takılıyordu → cihaz başına fps sınırı (`DeviceFps`, klavye
   varsayılan 15), Cihaz sekmesinden ayarlanabilir. Kullanıcı: "daha iyi".
-- **Sıradaki (kullanıcı, 2026-12-01):** "uygulama düzeni konusunda problemlerimiz var, yarın bakalım" —
-  önce kullanıcıya hangi düzen sorunlarını gördüğünü sor.
-- Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, otomatik başlatma
-  (kullanıcı şimdilik istemedi), uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
+- Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)
 1. Donanım: anakart, RAM, GPU, kasa fanları / RGB kontrolcüsü, klavye, fare
