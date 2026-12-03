@@ -13,6 +13,7 @@ public sealed class AppHost : IDisposable
     public AppConfig Config { get; }
     public Engine Engine { get; }
     public OpenRgbBackend OpenRgb { get; }
+    public KerisMouseBackend Mouse { get; }
     private readonly WF.NotifyIcon _tray;
     private readonly WF.ContextMenuStrip _menu = new() { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
     private MainWindow _window;
@@ -26,7 +27,13 @@ public sealed class AppHost : IDisposable
         Config = AppConfig.Load();
         OpenRgb = new OpenRgbBackend(Config);
         var backends = new List<ILightBackend> { OpenRgb };
-        if (Config.EnableMouse) backends.Add(new KerisMouseBackend());
+        if (Config.DirectKeyboard)
+        {
+            var keyboard = new ScopeKeyboardBackend();
+            backends.Add(keyboard);
+            OpenRgb.FixturesChanged += keyboard.Release;
+        }
+        if (Config.EnableMouse) backends.Add(Mouse = new KerisMouseBackend());
         Engine = new Engine(Config, backends);
 
         _tray = new WF.NotifyIcon { Icon = MakeIcon(), Text = "RGBlight", Visible = true, ContextMenuStrip = _menu };

@@ -32,7 +32,7 @@ public sealed class Engine : IDisposable
         _cfg = cfg;
         _backends = backends.ToList();
         foreach (var b in _backends) b.FixturesChanged += OnFixturesChanged;
-        _thread = new Thread(Loop) { IsBackground = true, Name = "RGBlight render", Priority = ThreadPriority.BelowNormal };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "RGBlight render" };
     }
 
     public void Start()
@@ -94,9 +94,10 @@ public sealed class Engine : IDisposable
 
     private void Loop()
     {
+        using var timer = new PreciseTimer(_wake);
+        double next = _clock.Elapsed.TotalMilliseconds;
         while (_running)
         {
-            long frameStart = _clock.ElapsedMilliseconds;
             bool animated = false;
             try
             {
@@ -119,14 +120,17 @@ public sealed class Engine : IDisposable
 
             if (animated)
             {
-                int frameMs = 1000 / Math.Clamp(_cfg.Fps, 5, 60);
-                int sleep = frameMs - (int)(_clock.ElapsedMilliseconds - frameStart);
-                if (sleep > 0) _wake.WaitOne(sleep);
+                // Fixed grid of frame times: a late frame doesn't shift the ones after it.
+                next += 1000.0 / Math.Clamp(_cfg.FrameRate, 5, 60);
+                double now = _clock.Elapsed.TotalMilliseconds;
+                if (now - next > 100) next = now;
+                while (_running && !timer.Wait(next - _clock.Elapsed.TotalMilliseconds)) { }
             }
             else
             {
                 // Static scene: idle until something changes (re-render every 2 s just in case).
                 _wake.WaitOne(2000);
+                next = _clock.Elapsed.TotalMilliseconds;
             }
         }
     }

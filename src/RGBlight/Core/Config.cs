@@ -96,7 +96,10 @@ public class AppConfig
     public bool EnableMouse { get; set; } = true;
     /// <summary>Checked when the logon task starts us with --autostart; false = exit right away.</summary>
     public bool AutoStart { get; set; } = true;
-    public int Fps { get; set; } = 30;
+    /// <summary>Drive the Scope II 96 directly over its receiver (smoother) instead of through OpenRGB.</summary>
+    public bool DirectKeyboard { get; set; } = true;
+    /// <summary>Frames per second. Twice the wireless keyboard's rate (32 ms per frame), so it takes exactly every second one.</summary>
+    [JsonIgnore] public int FrameRate => 56;
     /// <summary>Per-device frame-rate caps (OpenRGB device key → fps). Slow links (wireless LampArray
     /// keyboards) look smoother with fewer, evenly spaced frames than with dropped ones.</summary>
     public Dictionary<string, int> DeviceFps { get; set; } = new();

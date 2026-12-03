@@ -67,8 +67,17 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Efekt kataloğu `Core/EffectCatalog.cs` + `Core/Effects.cs`: 17 efekt (Aura Sync tanımlarından esinlenip
   kendimiz yazdık: Yıldızlı gece, Kuyruklu yıldız, Flaş ve koşu, Yoyo, Çakar, Yağmur, Halka dalgası,
   Ateş, Kuzey ışıkları, Dönen gökkuşağı, Kalp atışı…). Müzik / sıcaklık / tuş tepkili efektler henüz yok.
-- Kablosuz klavye (LampArray) 30 fps'de takılıyordu → cihaz başına fps sınırı (`DeviceFps`, klavye
-  varsayılan 15), Cihaz sekmesinden ayarlanabilir. Kullanıcı: "daha iyi".
+- Klavye hızı (2026-12-03, `tools/lamparray-speed.ps1` ile ölçüldü): MinUpdateInterval 33 ms, ama tam kare (13 HID raporu) 39 ms → en fazla
+  ~25 fps. OpenRGB aralığa uymuyor. Motor 44 fps (`FrameRate`), klavye + RAM 22 fps (her ikinci kare); `PreciseTimer` ile düzenli.
+  Klavyede 25 üstü engelli (kullanıcı 30 yapmıştı, kareler atlanıyordu). Günlük: "Keyboard frame interval". Kullanıcı: kablosuzda hâlâ takılıyor.
+- Kablo denemesi (2026-12-03): LampArray kabloda da 39 ms/kare; ama OpenRGB kabloda klavyeyi ayrıca `1AAE` ASUS yoluyla görüyor
+  (101 LED, 44 fps) ve kullanıcı "akıcı" dedi → darboğaz LampArray yolu. Kablosuzda sıradaki deneme (ONAY BEKLİYOR): alıcı MI_02 COL02,
+  rapor 0x02, `C0 81 adet 00 (led,R,G,B)…` en çok 14 LED/paket (G-Helper'dan bilinen biçim); kaydetme `50 55` ASLA gönderilmez.
+- Kablosuz klavye sürücüsü (2026-12-03, kullanıcı onayıyla denendi, betikte "akıcı"): `Devices/ScopeKeyboardBackend.cs`, ASUS `C0 81` komutu,
+  kare 32 ms, ~28 fps, 6000 paket kayıpsız. Yalnızca LampArray autonomous modda görünür (özellik raporu 6, değer 1; OpenRGB algılaması bunu
+  kapatır, bağlanınca yeniden gönderilir). `50 55` (kaydet) ASLA. Geri dönüş: config `DirectKeyboard=false`. Motor 56 fps, RAM 28.
+  Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki 17. LED'e bu yolla ulaşılamıyor. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru).
+- Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
 - Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)

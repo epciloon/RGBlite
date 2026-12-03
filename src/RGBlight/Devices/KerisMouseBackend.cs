@@ -79,6 +79,12 @@ public sealed class KerisMouseBackend : ILightBackend
                 if (_stream == null && !Open()) { _signal.WaitOne(5000); continue; }
                 _signal.WaitOne(3000);
                 if (!_running) break;
+                if (_infoWanted)
+                {
+                    _infoWanted = false;
+                    Info = ReadInfo();
+                    InfoChanged?.Invoke();
+                }
 
                 Rgb[] frame;
                 int batch;
@@ -100,6 +106,43 @@ public sealed class KerisMouseBackend : ILightBackend
             }
         }
         Close();
+    }
+
+    // ---- reading settings (queries only; nothing here changes the mouse) --------------------------
+    public sealed record MouseInfo(int Battery, bool Charging, string Sleep, int[] Dpi, int PollingHz);
+    public MouseInfo Info { get; private set; }
+    public event Action InfoChanged;
+    private volatile bool _infoWanted;
+
+    public void RequestInfo() { _infoWanted = true; _signal.Set(); }
+
+    private byte[] Query(byte a, byte b, byte c = 0)
+    {
+        var buf = new byte[_reportLen];
+        buf[0] = _reportId; buf[1] = a; buf[2] = b; buf[3] = c;
+        _stream.Write(buf);
+        for (int i = 0; i < 6; i++)
+        {
+            var r = new byte[_reportLen];
+            try { _stream.Read(r); } catch (TimeoutException) { continue; }
+            if (r[1] == a && r[2] == b && r[3] == c) return r; // skip late echoes of color commands
+        }
+        return null;
+    }
+
+    private MouseInfo ReadInfo()
+    {
+        var bat = Query(0x12, 0x07);
+        var dpi = Query(0x12, 0x04, 0x02);
+        var pol = Query(0x12, 0x04);
+        var prof = Query(0x12, 0x00);
+        if (bat == null || dpi == null || pol == null) return null;
+        int slots = prof != null && prof[19] is >= 2 and <= 4 ? prof[19] : 4;
+        var values = Enumerable.Range(0, slots).Select(i => (dpi[5 + 4 * i] | dpi[6 + 4 * i] << 8) * 50 + 50).ToArray();
+        string[] sleep = { "1 dakika", "2 dakika", "3 dakika", "5 dakika", "10 dakika" };
+        int[] hz = { 125, 250, 500, 1000 };
+        int h = pol[13] & 7;
+        return new MouseInfo(bat[5], bat[10] > 0, bat[6] < sleep.Length ? sleep[bat[6]] : "kapalı", values, h < hz.Length ? hz[h] : 0);
     }
 
     private void SendZone(byte zone, Rgb c)

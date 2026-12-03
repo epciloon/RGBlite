@@ -42,6 +42,7 @@ public sealed class DeviceWindow : FluentWindow
         root.Children.Add(PaintBar());
         root.Children.Add(_preview);
         root.Children.Add(Ui.Text("Renk seçip tıklayın ya da sürükleyin. Sağ tık boyayı siler. Boyalı yerlerde efekt görünmez.", 11.5, 0.6));
+        if (mouse && host.Mouse != null) root.Children.Add(MouseInfoSection());
         root.Children.Add(Advanced(f, layout));
         Ui.Frame(this, layout.Label ?? f.Name, root);
 
@@ -85,6 +86,30 @@ public sealed class DeviceWindow : FluentWindow
         return dock;
     }
 
+    /// <summary>Read-only for now: changing these would have to be saved in the mouse itself.</summary>
+    private UIElement MouseInfoSection()
+    {
+        var battery = Ui.Text("okunuyor…"); var dpi = Ui.Text(""); var polling = Ui.Text(""); var sleep = Ui.Text("");
+        var p = new StackPanel();
+        p.Children.Add(Ui.Section("Info24", Ui.Text("Fare bilgileri")));
+        p.Children.Add(Ui.Row("Pil", battery));
+        p.Children.Add(Ui.Row("DPI kademeleri", dpi));
+        p.Children.Add(Ui.Row("Tarama hızı", polling));
+        p.Children.Add(Ui.Row("Uyku süresi", sleep));
+        void Show() => Dispatcher.BeginInvoke(() =>
+        {
+            if (_host.Mouse.Info is not { } i) { battery.Text = "okunamadı"; return; }
+            battery.Text = $"%{i.Battery}" + (i.Charging ? " (şarj oluyor)" : "");
+            dpi.Text = string.Join("  ·  ", i.Dpi);
+            polling.Text = i.PollingHz > 0 ? $"{i.PollingHz} Hz" : "?";
+            sleep.Text = i.Sleep;
+        });
+        _host.Mouse.InfoChanged += Show;
+        Closed += (_, _) => _host.Mouse.InfoChanged -= Show;
+        _host.Mouse.RequestInfo();
+        return p;
+    }
+
     private UIElement Advanced(Fixture f, FixtureLayout layout)
     {
         var p = new StackPanel();
@@ -101,7 +126,7 @@ public sealed class DeviceWindow : FluentWindow
         {
             var v = Ui.Text(fps.ToString(), 12, 0.7); v.Width = 30; v.TextAlignment = TextAlignment.Right;
             var d = new DockPanel(); DockPanel.SetDock(v, Dock.Right); d.Children.Add(v);
-            d.Children.Add(Ui.Slider(5, 60, 1, fps, x => { v.Text = ((int)x).ToString(); _host.OpenRgb.SetMaxFps(f, (int)x); _host.Touch(); }));
+            d.Children.Add(Ui.Slider(5, _host.OpenRgb.GetFpsLimit(f), 1, fps, x => { v.Text = ((int)x).ToString(); _host.OpenRgb.SetMaxFps(f, (int)x); _host.Touch(); }));
             var row = Ui.Row("Kare hızı", d); row.ToolTip = "Işıklar takılıyorsa düşürün.";
             p.Children.Add(row);
         }
