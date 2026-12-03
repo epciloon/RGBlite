@@ -67,6 +67,9 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Efekt kataloğu `Core/EffectCatalog.cs` + `Core/Effects.cs`: 17 efekt (Aura Sync tanımlarından esinlenip
   kendimiz yazdık: Yıldızlı gece, Kuyruklu yıldız, Flaş ve koşu, Yoyo, Çakar, Yağmur, Halka dalgası,
   Ateş, Kuzey ışıkları, Dönen gökkuşağı, Kalp atışı…). Müzik / sıcaklık / tuş tepkili efektler henüz yok.
+- Ekran rengi efekti (2026-12-03, `EffectType.Screen`, `Core/ScreenSampler.cs`, Vortice 3.6.2): Desktop Duplication, GPU'da 80x45'e küçültme,
+  en çok 28/sn, yalnızca efekt açıkken. Klavye ekranın alt yarısını tam genişlikte gösterir, diğerleri sahnedeki yerine göre. Film şeritleri
+  atlanır. Masaüstünde ölçüm: 0,49 ms/resim, GPU %0,13. Renkleri kullanıcı doğruladı; parlaklık+canlılık artırıldı, "böyle iyi" dedi. Baldur's Gate 3 öndeyken: RGBlight+OpenRGB CPU %0,65, GPU %0,12, RAM 114 MB; FPS ölçülmedi. Yedek: `config-before-screen.json`.
 - Klavye hızı (2026-12-03, `tools/lamparray-speed.ps1` ile ölçüldü): MinUpdateInterval 33 ms, ama tam kare (13 HID raporu) 39 ms → en fazla
   ~25 fps. OpenRGB aralığa uymuyor. Motor 44 fps (`FrameRate`), klavye + RAM 22 fps (her ikinci kare); `PreciseTimer` ile düzenli.
   Klavyede 25 üstü engelli (kullanıcı 30 yapmıştı, kareler atlanıyordu). Günlük: "Keyboard frame interval". (Eski LampArray yolu; yerini aşağıdaki sürücü aldı.)

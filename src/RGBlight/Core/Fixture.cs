@@ -27,6 +27,9 @@ public class Fixture
     /// <summary>Current frame, written by the engine under <see cref="Engine.Sync"/>.</summary>
     public Rgb[] Colors { get; set; }
 
+    /// <summary>Slowly moving color state of the screen effect (r, g, b per LED).</summary>
+    public double[] Smooth;
+
     /// <summary>LED positions in scene units, computed from the layout.</summary>
     public PointF[] Positions { get; set; } = Array.Empty<PointF>();
 

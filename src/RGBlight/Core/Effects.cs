@@ -75,6 +75,12 @@ public static class Effects
                 double a = Math.Atan2(y - SceneHeight / 2, x - SceneWidth / 2) / (2 * Math.PI);
                 return Rgb.FromHsv(a * Math.Max(1, Math.Round(e.Scale)) + t * speed * 0.2, 1, 1);
             }
+            case EffectType.Screen: // previews only; the engine renders this with RenderScreen
+            {
+                if (!ScreenSampler.Shared.HasPicture) return Rgb.FromHsv(x / 140, 0.75, 0.8);
+                var (pr, pg, pb) = ScreenSampler.Shared.Sample(x / SceneWidth, y / SceneHeight, 0.06);
+                return Vivid(pr, pg, pb, e.Density, e.Scale);
+            }
             case EffectType.Heartbeat:
             {
                 double u = Frac(t * speed / 1.2);
@@ -83,6 +89,40 @@ public static class Effects
             }
         }
         return Rgb.Black;
+    }
+
+    /// <summary>Screen colors for a whole device. The keyboard shows the lower half of the picture across its full width;
+    /// everything else looks at the part of the screen it stands next to. <paramref name="dt"/> in seconds.</summary>
+    public static void RenderScreen(EffectSpec e, Fixture f, FixtureLayout l, double dt)
+    {
+        ScreenSampler.Shared.Request();
+        if (f.Smooth == null || f.Smooth.Length != f.LedCount * 3) f.Smooth = new double[f.LedCount * 3];
+        double k = 1 - Math.Exp(-dt * Math.Max(0.1, e.Speed) / 0.15);
+        double radius = 0.02 + 0.18 * Math.Clamp(e.Size, 0, 1);
+        for (int i = 0; i < f.LedCount && i < f.Positions.Length; i++)
+        {
+            var p = f.Positions[i];
+            double u = p.X / SceneWidth, v = p.Y / SceneHeight;
+            if (f.Kind == FixtureKind.Matrix && l != null) { u = (p.X - l.X) / l.W; v = 0.5 + 0.5 * (p.Y - l.Y) / l.H; }
+            var (r, g, b) = ScreenSampler.Shared.Sample(u, v, radius);
+            f.Smooth[i * 3] += (r - f.Smooth[i * 3]) * k;
+            f.Smooth[i * 3 + 1] += (g - f.Smooth[i * 3 + 1]) * k;
+            f.Smooth[i * 3 + 2] += (b - f.Smooth[i * 3 + 2]) * k;
+            f.Colors[i] = Vivid(f.Smooth[i * 3], f.Smooth[i * 3 + 1], f.Smooth[i * 3 + 2], e.Density, e.Scale);
+        }
+    }
+
+    /// <summary>Averaging washes colors out and LEDs look paler than a screen: push saturation up, then lift the
+    /// brightest channel along a soft curve. All channels are scaled together, so colors get brighter without
+    /// turning white, and black stays black.</summary>
+    private static Rgb Vivid(double r, double g, double b, double amount, double gain)
+    {
+        double lum = 0.299 * r + 0.587 * g + 0.114 * b, s = 1 + 2.4 * Math.Clamp(amount, 0, 1);
+        double C(double c) => Math.Pow(Math.Clamp((lum + (c - lum) * s) / 255, 0, 1), 1.3);
+        double cr = C(r), cg = C(g), cb = C(b), max = Math.Max(cr, Math.Max(cg, cb));
+        if (max < 0.002) return Rgb.Black;
+        double k = 255 * (1 - Math.Pow(1 - max, 1.8 * Math.Clamp(gain, 0.2, 5))) / max;
+        return new Rgb((byte)Math.Round(cr * k), (byte)Math.Round(cg * k), (byte)Math.Round(cb * k));
     }
 
     // ---- effects with more logic ----------------------------------------------------------------

@@ -7,6 +7,7 @@ public enum EffectType
 {
     Static, Breathing, Spectrum, RainbowWave, GradientFlow, Off,
     StarryNight, Comet, FlashDash, Yoyo, Strobe, Rain, Ripple, Fire, Aurora, RotatingRainbow, Heartbeat,
+    Screen,
 }
 
 /// <summary>Parameters of one effect. Interpreted by <see cref="Effects"/>.</summary>

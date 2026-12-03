@@ -53,6 +53,8 @@ public static class EffectCatalog
             0, 0, Array.Empty<string>(), new[] { Speed, new ParamDef("Scale", "Tekrar sayısı", 1, 5, 1, "0") }),
         new(EffectType.Heartbeat, "Kalp atışı", "Kalp ritminde çift vuruşlu nabız.",
             1, 1, new[] { "#FF0030" }, new[] { Speed }),
+        new(EffectType.Screen, "Ekran rengi", "Işıklar ekrandaki oyun ya da videonun renklerini izler: soldaki cihazlar ekranın solunu, klavye alt yarısını.",
+            0, 0, Array.Empty<string>(), new[] { new ParamDef("Speed", "Tepki hızı", 0.2, 5, 0.1), new ParamDef("Scale", "Parlaklık", 0.5, 3, 0.1), new ParamDef("Density", "Canlılık", 0, 1, 0.05, "0.00"), Size("Yumuşaklık") }),
         new(EffectType.Off, "Kapalı", "Işıklar kapalı.", 0, 0, Array.Empty<string>(), Array.Empty<ParamDef>()),
     };
 

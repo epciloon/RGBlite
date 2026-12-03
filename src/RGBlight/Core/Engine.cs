@@ -22,6 +22,7 @@ public sealed class Engine : IDisposable
 
     public bool Paused { get; set; }
     private volatile bool _blackout;
+    private double _lastT;
     public IReadOnlyList<ILightBackend> Backends => _backends;
 
     /// <summary>Raised after fixtures were added/removed (editor refreshes its scene).</summary>
@@ -140,6 +141,8 @@ public sealed class Engine : IDisposable
     {
         bool animated = false;
         double bright = Math.Clamp(theme.Brightness, 0, 100) / 100.0;
+        double dt = Math.Clamp(t - _lastT, 0, 0.2);
+        _lastT = t;
         foreach (var f in AllFixtures)
         {
             if (f.Colors == null || f.Colors.Length != f.LedCount) f.Colors = new Rgb[f.LedCount];
@@ -147,10 +150,13 @@ public sealed class Engine : IDisposable
             var effect = ft != null && ft.UseOwnEffect ? ft.Effect : theme.Global;
             animated |= effect.IsAnimated;
             var pos = f.Positions;
+            bool screen = effect.Type == EffectType.Screen;
+            if (screen) Effects.RenderScreen(effect, f, _cfg.Layout.GetValueOrDefault(f.Id), dt);
             for (int i = 0; i < f.LedCount; i++)
             {
                 Rgb c;
                 if (ft != null && ft.Painted.TryGetValue(i, out var hex)) c = Rgb.FromHex(hex);
+                else if (screen) c = f.Colors[i];
                 else
                 {
                     var p = i < pos.Length ? pos[i] : default;
