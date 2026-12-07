@@ -79,7 +79,7 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Kablosuz klavye sürücüsü (2026-12-03, kullanıcı onayıyla denendi, betikte "akıcı"): `Devices/ScopeKeyboardBackend.cs`, ASUS `C0 81` komutu,
   kare 32 ms, ~28 fps, 6000 paket kayıpsız. Yalnızca LampArray autonomous modda görünür (özellik raporu 6, değer 1; OpenRGB algılaması bunu
   kapatır, bağlanınca yeniden gönderilir). `50 55` (kaydet) ASLA. Geri dönüş: config `DirectKeyboard=false`. Motor 56 fps, RAM 28.
-  Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki 17. LED'e bu yolla ulaşılamıyor. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru; yeniden açılıştan ve uyku sonrası da iyi).
+  Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki logo LED'i (17) ASUS id 0x88: G-Helper'da yok, 2026-12-07 denendi, sürücüye eklendi; kullanıcı efektle birlikte değiştiğini doğruladı. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru; yeniden açılıştan ve uyku sonrası da iyi).
 - Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
 - Fare senkronu (2026-12-03): kullanıcı "Akış"ta fare senkron değil dedi; motor 30→56 olunca başladığı sanılıyor. Fare 28 fps yapılınca kullanıcı "uyumlu" dedi; 28 üstüne çıkarma. DPI yazma kullanıcı isteğiyle sonraya kaldı.
 - Gigabyte (2026-12-03): RGB Fusion parçaları (`GBT_rgbMotherboard_UC`, `GBT_RGB_Sync_Control`) zaten kaldırılmış. RAM/SSD ışık ekranı
@@ -88,7 +88,7 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   ReclaimRam'i ve Storage Library kaldırmayı şimdilik istemedi. Kaldırmadan önce `Fan` klasörünü yedekle ve onay al.
 - DPI yazma (2026-12-07, kullanıcı onayıyla): `03 51 31 (kademe-1) 00 lo hi R G B`, değer=(DPI-50)/50, renk `03 12 04 03`'ten okunup
   aynen geri yazıldı. 1900→1950 yazıldı, geri okundu 1950; 1900'e döndü, okundu 1900. `50 03` gönderilmedi. Kaydetmeden fare
-  kapanıp açılınca değer 1900'e döndü (2026-12-07 deneme) → kullanıcı `50 03` denemesini onayladı: 1950 kaydedildi, kapat-aç sonrası 1950 kaldı; sonra 1900 yazılıp kaydedildi. Renkler ve tarama hızı değişmedi. Uygulamada `KerisMouseBackend.SetDpi` (değişen kademeler + tek `50 03`), fare penceresinde DPI kutuları; tarama hızı ve uyku henüz salt okunur (yazma komutları denenmedi). Kullanıcı uygulamadan DPI değiştirdi (9500, 42000, 1900), "değişti" dedi. Auto mode sınıflandırıcısı ilk denemeyi engelledi; kullanıcı açık onay verince geçti.
+  kapanıp açılınca değer 1900'e döndü (2026-12-07 deneme) → kullanıcı `50 03` denemesini onayladı: 1950 kaydedildi, kapat-aç sonrası 1950 kaldı; sonra 1900 yazılıp kaydedildi. Renkler ve tarama hızı değişmedi. Uygulamada `KerisMouseBackend.SetDpi` (değişen kademeler + tek `50 03`), fare penceresinde DPI kutuları; tarama hızı ve uyku salt okunur kalacak (kullanıcı 2026-12-07: "gerek yok"). Kullanıcı uygulamadan DPI değiştirdi (9500, 42000, 1900), "değişti" dedi. Auto mode sınıflandırıcısı ilk denemeyi engelledi; kullanıcı açık onay verince geçti.
 - Fare kademe göstergesi (2026-12-07): kademe renkleri `12 04 03` (kırmızı/mavi/yeşil/mor), etkin kademe `12 00` yanıtının 12. baytı,
   **1'den sayıyor** (G-Helper'daki gibi 0'dan değil; DPI düğmesine basılırken 3→4→1 görüldü). Fare penceresi açıkken 2 sn'de bir okunur;
   kullanıcı "farenin ışığıyla aynı" dedi. Kademe değiştirme `51 31 09 00 n` (n 1'den; 0 → `FF AA` red), kaydedilmez; pencerede
