@@ -81,6 +81,7 @@ public sealed class KerisMouseBackend : ILightBackend
                 // Same rhythm as the keyboard: every second engine frame, or the last one when no more arrive.
                 bool more = _signal.WaitOne(60);
                 if (!_running) break;
+                if (Interlocked.Exchange(ref _dpiWanted, null) is int[] dpi) WriteDpi(dpi);
                 if (_infoWanted)
                 {
                     _infoWanted = false;
@@ -114,12 +115,65 @@ public sealed class KerisMouseBackend : ILightBackend
     }
 
     // ---- reading settings (queries only; nothing here changes the mouse) --------------------------
-    public sealed record MouseInfo(int Battery, bool Charging, string Sleep, int[] Dpi, int PollingHz);
+    /// <param name="ActiveLevel">0-based DPI level the mouse is using (profile reply byte 12 minus one).</param>
+    /// <param name="LevelColors">Indicator color of each DPI level.</param>
+    public sealed record MouseInfo(int Battery, bool Charging, string Sleep, int[] Dpi, int PollingHz, int ActiveLevel, Rgb[] LevelColors);
     public MouseInfo Info { get; private set; }
     public event Action InfoChanged;
     private volatile bool _infoWanted;
 
     public void RequestInfo() { _infoWanted = true; _signal.Set(); }
+
+    // ---- changing DPI ------------------------------------------------------------------------------
+    // Verified on this mouse (2026-12-07): 51 31 sets a level, 50 03 stores it so it survives switching off.
+    private int[] _dpiWanted;
+    public const int MinDpi = 100, MaxDpi = 42000, DpiStep = 50;
+
+    /// <summary>Writes the DPI levels that differ, saves them in the mouse, then reads everything back.</summary>
+    public void SetDpi(int[] levels)
+    {
+        Interlocked.Exchange(ref _dpiWanted, (int[])levels.Clone());
+        _infoWanted = true;
+        _signal.Set();
+    }
+
+    private void WriteDpi(int[] wanted)
+    {
+        var now = Query(0x12, 0x04, 0x02);
+        var colors = Query(0x12, 0x04, 0x03); // each level has its own indicator color; write it back unchanged
+        if (now == null || colors == null) { Log.Warn("Mouse: DPI not changed, no answer"); return; }
+        bool changed = false;
+        for (int i = 0; i < wanted.Length && i < 4; i++)
+        {
+            int dpi = Math.Clamp(wanted[i] / DpiStep * DpiStep, MinDpi, MaxDpi);
+            int raw = (dpi - 50) / 50;
+            if ((now[5 + 4 * i] | now[6 + 4 * i] << 8) == raw) continue;
+            var b = new byte[_reportLen];
+            b[0] = _reportId; b[1] = 0x51; b[2] = 0x31; b[3] = (byte)i; b[4] = 0;
+            b[5] = (byte)raw; b[6] = (byte)(raw >> 8);
+            b[7] = colors[5 + 3 * i]; b[8] = colors[6 + 3 * i]; b[9] = colors[7 + 3 * i];
+            Command(b);
+            Log.Info($"Mouse: DPI level {i + 1} -> {dpi}");
+            changed = true;
+        }
+        if (!changed) return;
+        var save = new byte[_reportLen];
+        save[0] = _reportId; save[1] = 0x50; save[2] = 0x03;
+        Command(save);
+        Log.Info("Mouse: settings saved in the mouse");
+    }
+
+    private void Command(byte[] b)
+    {
+        _stream.Write(b);
+        for (int i = 0; i < 6; i++)
+        {
+            var r = new byte[_reportLen];
+            try { _stream.Read(r); } catch (TimeoutException) { continue; }
+            if (r[1] == b[1] && r[2] == b[2]) return;
+        }
+        Log.Warn($"Mouse: no answer to {b[1]:X2} {b[2]:X2}");
+    }
 
     private byte[] Query(byte a, byte b, byte c = 0)
     {
@@ -147,7 +201,11 @@ public sealed class KerisMouseBackend : ILightBackend
         string[] sleep = { "1 dakika", "2 dakika", "3 dakika", "5 dakika", "10 dakika" };
         int[] hz = { 125, 250, 500, 1000 };
         int h = pol[13] & 7;
-        return new MouseInfo(bat[5], bat[10] > 0, bat[6] < sleep.Length ? sleep[bat[6]] : "kapalı", values, h < hz.Length ? hz[h] : 0);
+        var col = Query(0x12, 0x04, 0x03);
+        var colors = Enumerable.Range(0, slots).Select(i => col == null ? Rgb.Black : new Rgb(col[5 + 3 * i], col[6 + 3 * i], col[7 + 3 * i])).ToArray();
+        // Byte 12 counts levels from 1 on this mouse (seen 3 → 4 → 1 while pressing the DPI button, 2026-12-07).
+        int active = prof != null && prof[12] >= 1 && prof[12] <= slots ? prof[12] - 1 : -1;
+        return new MouseInfo(bat[5], bat[10] > 0, bat[6] < sleep.Length ? sleep[bat[6]] : "kapalı", values, h < hz.Length ? hz[h] : 0, active, colors);
     }
 
     private void SendZone(byte zone, Rgb c)

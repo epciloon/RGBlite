@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using RGBlight.Core;
+using RGBlight.Devices;
 using Wpf.Ui.Controls;
 using TextBox = Wpf.Ui.Controls.TextBox;
 
@@ -86,26 +87,102 @@ public sealed class DeviceWindow : FluentWindow
         return dock;
     }
 
-    /// <summary>Read-only for now: changing these would have to be saved in the mouse itself.</summary>
+    /// <summary>Battery and settings. DPI can be changed (saved in the mouse); polling rate and sleep are read-only for now.</summary>
     private UIElement MouseInfoSection()
     {
-        var battery = Ui.Text("okunuyor…"); var dpi = Ui.Text(""); var polling = Ui.Text(""); var sleep = Ui.Text("");
+        var battery = Ui.Text("okunuyor…"); var polling = Ui.Text(""); var sleep = Ui.Text("");
+        var status = Ui.Text("", 11.5, 0.6);
+        // One row per level: slider + box. The slider is logarithmic (100…42000): low values, where small
+        // steps matter, get most of its length. Nothing is written to the mouse until "Uygula".
+        const double LogMin = 2, LogMax = 4.6232; // log10(100), log10(42000)
+        static int ToDpi(double s) => Math.Clamp((int)Math.Round(Math.Pow(10, LogMin + (LogMax - LogMin) * s / 1000) / 50) * 50, KerisMouseBackend.MinDpi, KerisMouseBackend.MaxDpi);
+        static double ToSlider(int dpi) => 1000 * (Math.Log10(Math.Max(KerisMouseBackend.MinDpi, dpi)) - LogMin) / (LogMax - LogMin);
+        var boxes = new TextBox[4];
+        var sliders = new Slider[4];
+        var rows = new Border[4];
+        var dots = new System.Windows.Shapes.Ellipse[4];
+        var lastRead = new string[4]; // value last read from the mouse, so a refresh never overwrites your edit
+        var dpiPanel = new StackPanel();
+        for (int k = 0; k < 4; k++)
+        {
+            var box = boxes[k] = new TextBox { Width = 82, IsEnabled = false };
+            var slider = sliders[k] = new Slider { Minimum = 0, Maximum = 1000, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            bool fromBox = false, fromSlider = false;
+            slider.ValueChanged += (_, e) => { if (fromBox) return; fromSlider = true; box.Text = ToDpi(e.NewValue).ToString(); fromSlider = false; };
+            box.TextChanged += (_, _) =>
+            {
+                if (fromSlider || !int.TryParse(box.Text.Trim(), out int v) || v < KerisMouseBackend.MinDpi || v > KerisMouseBackend.MaxDpi) return;
+                fromBox = true; slider.Value = ToSlider(v); fromBox = false;
+            };
+            var dock = new DockPanel();
+            var dot = dots[k] = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, Margin = new Thickness(0, 0, 8, 0), Fill = System.Windows.Media.Brushes.Gray, ToolTip = "Farenin bu kademede yaktığı renk" };
+            var label = Ui.Text($"{k + 1}.", 12, 0.6); label.Width = 18;
+            DockPanel.SetDock(dot, Dock.Left); DockPanel.SetDock(label, Dock.Left); DockPanel.SetDock(box, Dock.Right);
+            dock.Children.Add(dot); dock.Children.Add(label); dock.Children.Add(box); dock.Children.Add(slider);
+            var row = rows[k] = new Border
+            {
+                Child = dock, Padding = new Thickness(6, 3, 4, 3), Margin = new Thickness(0, 0, 0, 3), CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1.5), BorderBrush = System.Windows.Media.Brushes.Transparent,
+            };
+            dpiPanel.Children.Add(row);
+        }
+        var apply = Ui.Button("Uygula", null, () =>
+        {
+            var values = new List<int>();
+            foreach (var b in boxes)
+            {
+                if (!b.IsEnabled) continue;
+                if (!int.TryParse(b.Text.Trim(), out int v) || v < KerisMouseBackend.MinDpi || v > KerisMouseBackend.MaxDpi)
+                {
+                    status.Text = $"DPI {KerisMouseBackend.MinDpi}–{KerisMouseBackend.MaxDpi} arasında olmalı.";
+                    return;
+                }
+                values.Add(v / KerisMouseBackend.DpiStep * KerisMouseBackend.DpiStep);
+            }
+            status.Text = "Fareye yazılıyor…";
+            _host.Mouse.SetDpi(values.ToArray());
+        });
+        apply.HorizontalAlignment = HorizontalAlignment.Left;
+        apply.Margin = new Thickness(46, 4, 0, 0);
+        dpiPanel.Children.Add(apply);
+
         var p = new StackPanel();
-        p.Children.Add(Ui.Section("Info24", Ui.Text("Fare bilgileri")));
+        p.Children.Add(Ui.Section("Info24", Ui.Text("Fare ayarları")));
         p.Children.Add(Ui.Row("Pil", battery));
-        p.Children.Add(Ui.Row("DPI kademeleri", dpi));
+        p.Children.Add(Ui.Row("DPI kademeleri", dpiPanel));
+        p.Children.Add(Ui.Row("", status));
         p.Children.Add(Ui.Row("Tarama hızı", polling));
         p.Children.Add(Ui.Row("Uyku süresi", sleep));
         void Show() => Dispatcher.BeginInvoke(() =>
         {
             if (_host.Mouse.Info is not { } i) { battery.Text = "okunamadı"; return; }
             battery.Text = $"%{i.Battery}" + (i.Charging ? " (şarj oluyor)" : "");
-            dpi.Text = string.Join("  ·  ", i.Dpi);
+            for (int k = 0; k < boxes.Length; k++)
+            {
+                bool used = k < i.Dpi.Length;
+                boxes[k].IsEnabled = used;
+                rows[k].Visibility = used ? Visibility.Visible : Visibility.Collapsed;
+                if (!used) continue;
+                string read = i.Dpi[k].ToString();
+                if (lastRead[k] == null || boxes[k].Text == lastRead[k]) boxes[k].Text = read; // also moves the slider
+                lastRead[k] = read;
+                var c = k < i.LevelColors.Length ? i.LevelColors[k] : Rgb.Black;
+                dots[k].Fill = MediaColors.Brush(c);
+                bool active = k == i.ActiveLevel;
+                rows[k].BorderBrush = active ? MediaColors.Brush(c) : System.Windows.Media.Brushes.Transparent;
+                rows[k].Background = active ? MediaColors.Brush(c, 40) : System.Windows.Media.Brushes.Transparent;
+                rows[k].ToolTip = active ? "Fare şu an bu kademede" : null;
+            }
+            if (status.Text.StartsWith("Fareye")) status.Text = "Kaydedildi: fare kapatılıp açılınca da kalır. (50'nin katlarına yuvarlanır)";
             polling.Text = i.PollingHz > 0 ? $"{i.PollingHz} Hz" : "?";
             sleep.Text = i.Sleep;
         });
         _host.Mouse.InfoChanged += Show;
-        Closed += (_, _) => _host.Mouse.InfoChanged -= Show;
+        // The DPI button on the mouse changes the level on its own; look again every 2 s while this window is open.
+        var refresh = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        refresh.Tick += (_, _) => _host.Mouse.RequestInfo();
+        refresh.Start();
+        Closed += (_, _) => { refresh.Stop(); _host.Mouse.InfoChanged -= Show; };
         _host.Mouse.RequestInfo();
         return p;
     }

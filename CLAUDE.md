@@ -32,7 +32,7 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 
 ## Güncel durum (2026-12-01)
 - Donanım ve test sonuçları: `HARDWARE.md`. Fare (ROG Keris II Origin) OpenRGB'de yok;
-  kendi HID sürücümüz var, protokol notları: `docs/keris2-protocol.md` (kaydetme komutu `50 03` asla gönderilmez).
+  kendi HID sürücümüz var, protokol notları: `docs/keris2-protocol.md` (`50 03` yalnızca kullanıcının DPI değişikliğinde gönderilir).
 - Yığın seçildi: C# / .NET 8 WinForms, `src/RGBlight` (OpenRGB.NET + HidSharp). OpenRGB headless
   (`--server --noautoconnect`) uygulama tarafından başlatılır; OpenRGB kopyası `tools/OpenRGB/`.
 - Kullanıcının önceliği: tüm cihazların senkron çalışması, "kasadan klavyeye, fareye akan" efekt,
@@ -82,7 +82,17 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki 17. LED'e bu yolla ulaşılamıyor. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru; yeniden açılıştan ve uyku sonrası da iyi).
 - Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
 - Fare senkronu (2026-12-03): kullanıcı "Akış"ta fare senkron değil dedi; motor 30→56 olunca başladığı sanılıyor. Fare 28 fps yapılınca kullanıcı "uyumlu" dedi; 28 üstüne çıkarma. DPI yazma kullanıcı isteğiyle sonraya kaldı.
-- Açık işler: kısayol tuşları, oyun modu, GCC'nin RGB modülünün kaldırılması, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
+- Gigabyte (2026-12-03): RGB Fusion parçaları (`GBT_rgbMotherboard_UC`, `GBT_RGB_Sync_Control`) zaten kaldırılmış. RAM/SSD ışık ekranı
+  `Lib\MBStorage` (GIGABYTE Storage Library) içinde; fan ayarı ayrı: `Lib\MBEasyTune` (Performance Library, KALACAK). RAM rengi bir ara
+  bozulup kendiliğinden düzeldi; şüphe: GCC açılınca/fan profili değişince (23:36) RAM'i sıfırlıyor, kanıt yok. Kullanıcı 30 sn'lik
+  ReclaimRam'i ve Storage Library kaldırmayı şimdilik istemedi. Kaldırmadan önce `Fan` klasörünü yedekle ve onay al.
+- DPI yazma (2026-12-07, kullanıcı onayıyla): `03 51 31 (kademe-1) 00 lo hi R G B`, değer=(DPI-50)/50, renk `03 12 04 03`'ten okunup
+  aynen geri yazıldı. 1900→1950 yazıldı, geri okundu 1950; 1900'e döndü, okundu 1900. `50 03` gönderilmedi. Kaydetmeden fare
+  kapanıp açılınca değer 1900'e döndü (2026-12-07 deneme) → kullanıcı `50 03` denemesini onayladı: 1950 kaydedildi, kapat-aç sonrası 1950 kaldı; sonra 1900 yazılıp kaydedildi. Renkler ve tarama hızı değişmedi. Uygulamada `KerisMouseBackend.SetDpi` (değişen kademeler + tek `50 03`), fare penceresinde DPI kutuları; tarama hızı ve uyku henüz salt okunur (yazma komutları denenmedi). Kullanıcı uygulamadan DPI değiştirdi (9500, 42000, 1900), "değişti" dedi. Auto mode sınıflandırıcısı ilk denemeyi engelledi; kullanıcı açık onay verince geçti.
+- Fare kademe göstergesi (2026-12-07): kademe renkleri `12 04 03` (kırmızı/mavi/yeşil/mor), etkin kademe `12 00` yanıtının 12. baytı,
+  **1'den sayıyor** (G-Helper'daki gibi 0'dan değil; DPI düğmesine basılırken 3→4→1 görüldü). Fare penceresi açıkken 2 sn'de bir okunur;
+  kullanıcı "farenin ışığıyla aynı" dedi.
+- Açık işler: kısayol tuşları, oyun modu, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)
 1. Donanım: anakart, RAM, GPU, kasa fanları / RGB kontrolcüsü, klavye, fare
