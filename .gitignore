@@ -9,3 +9,6 @@ tools/backups/
 
 # Third-party binaries (OpenRGB portable copy, see HARDWARE.md for source + SHA256)
 tools/OpenRGB/
+
+# Release copy made by tools/install.ps1
+publish/

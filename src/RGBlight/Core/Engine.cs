@@ -33,7 +33,7 @@ public sealed class Engine : IDisposable
         _cfg = cfg;
         _backends = backends.ToList();
         foreach (var b in _backends) b.FixturesChanged += OnFixturesChanged;
-        _thread = new Thread(Loop) { IsBackground = true, Name = "RGBlight render" };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "RGBlite render" };
     }
 
     public void Start()

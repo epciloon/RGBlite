@@ -13,15 +13,15 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        // Developer aids: write the logo files (RGBlight.exe --write-logo <file.ico|file.png>).
+        // Developer aids: write the logo files (RGBlite.exe --write-logo <file.ico|file.png>).
         if (args.Length == 2 && args[0] == "--write-logo")
         {
             if (args[1].EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) Logo.SaveIco(args[1]);
             else using (var b = Logo.Draw(512, withText: true)) b.Save(args[1], System.Drawing.Imaging.ImageFormat.Png);
             return;
         }
-        using var mutex = new Mutex(true, @"Local\RGBlight.SingleInstance", out bool created);
-        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RGBlight.Show");
+        using var mutex = new Mutex(true, @"Local\RGBlite.SingleInstance", out bool created);
+        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RGBlite.Show");
         if (!created)
         {
             if (!args.Contains("--autostart")) show.Set(); // already running: ask that instance to open its window
@@ -34,7 +34,7 @@ internal static class Program
         // Get told about shutdown before OpenRGB (default level 0x280) is closed, so we can still turn the lights off.
         SetProcessShutdownParameters(0x3FF, 0);
 
-        Log.Info(autostart ? "RGBlight starting (autostart)" : "RGBlight starting");
+        Log.Info(autostart ? "RGBlite starting (autostart)" : "RGBlite starting");
         System.Windows.Forms.Application.EnableVisualStyles();
 
         var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
@@ -58,6 +58,6 @@ internal static class Program
         if (args.Contains("--all"))
             _ = Task.Delay(12000).ContinueWith(_ => app.Dispatcher.BeginInvoke(host.OpenAllDevices));
         app.Run();
-        Log.Info("RGBlight exited");
+        Log.Info("RGBlite exited");
     }
 }

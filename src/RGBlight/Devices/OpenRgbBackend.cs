@@ -184,7 +184,7 @@ public sealed class OpenRgbBackend : ILightBackend
         }
 
         DisposeClient();
-        _client = new OpenRgbClient("127.0.0.1", _cfg.OpenRgbPort, "RGBlight", true, 2000);
+        _client = new OpenRgbClient("127.0.0.1", _cfg.OpenRgbPort, "RGBlite", true, 2000);
 
         // The server accepts connections while device detection is still running (an elevated server
         // probing SMBus takes a few seconds), so wait until the device count stops changing.
@@ -413,10 +413,10 @@ public sealed class OpenRgbBackend : ILightBackend
         catch { return false; }
     }
 
-    // RAM (SMBus via PawnIO) only works when OpenRGB runs elevated. tools/install-openrgb-task.ps1 registers
-    // this task once (admin) with "run with highest privileges"; RGBlight itself stays unprivileged and just
+    // RAM (SMBus via PawnIO) only works when OpenRGB runs elevated. tools/install.ps1 registers
+    // this task once (admin) with "run with highest privileges"; the app itself stays unprivileged and just
     // starts/ends the task, so there is no UAC prompt on every launch.
-    private const string ServerTask = @"\RGBlight\OpenRGB Server";
+    private const string ServerTask = @"\RGBlite\OpenRGB Server";
     private bool _startedViaTask;
 
     private bool StartServer()

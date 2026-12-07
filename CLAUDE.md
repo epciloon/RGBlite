@@ -43,15 +43,15 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Akıllı Uygulama Denetimi (SAC) imzasız derlemeleri engelliyordu; kullanıcı 2026-12-01'de SAC'yi
   kendisi kapattı. Yeniden açılamaz; ileride imzalı dağıtım gerekirse kod imzalama gündeme gelir.
 - RAM: PawnIO 2.2.0 kuruldu (kullanıcı onayıyla). PawnIO için OpenRGB yönetici olmalı:
-  `tools/install-openrgb-task.ps1` ile kayıtlı `\RGBlight\OpenRGB Server` görevi (tetikleyicisiz,
-  highest privileges) RGBlight tarafından `schtasks /Run` / `/End` ile yönetilir. RGBlight yetkisiz çalışır.
+  `tools/install.ps1` ile kayıtlı `\RGBlite\OpenRGB Server` görevi (tetikleyicisiz,
+  highest privileges) uygulama tarafından `schtasks /Run` / `/End` ile yönetilir. Uygulama yetkisiz çalışır.
   İki RAM aynı adla ("ENE DRAM") gelir; fixture kimliği SMBus adresiyle ayrılır (`@0x71` sol, `@0x73` sağ).
 - **MSIX tuzağı (2026-12-03):** Claude masaüstü paketli uygulama; buradan başlatılan süreçler AppData ve HKCU yazmalarını
   pakete özel kopyaya yapar (Run anahtarının atlanmasının muhtemel sebebi). Bu yüzden ayar + günlük artık
-  `%USERPROFILE%\.rgblight`. Uygulamayı buradan değil `schtasks /Run /TN "\RGBlight\Autostart"` ile başlat.
+  `%USERPROFILE%\.rgblite` (2026-12-07 öncesi `.rgblight`, yedek olarak duruyor). Uygulamayı buradan değil `schtasks /Run /TN "\RGBlite\Autostart"` ile başlat.
   İki kopya 2026-12-03 birleştirildi (temalar yeni, klavye/fare/CPU yerleri eski); yedekler aynı klasörde:
   `config-before-merge.json`, `config-2026-12-01.json`.
-- Otomatik başlatma: oturum açma görevi (`tools/install-autostart-task.ps1`, kullanıcı yönetici olarak çalıştırdı);
+- Otomatik başlatma: oturum açma görevi `\RGBlite\Autostart` (`tools/install.ps1`);
   tepsi menüsü yalnızca `AppConfig.AutoStart` değerini değiştirir. Gerçek açılışta doğrulandı (2026-12-03).
 - Kapanış/uyku: `Engine.Blackout()` tüm LED'lere siyah gönderir (anakart kapalıyken son kareyi göstermeye devam ediyor).
   Gerçek kapanışta kullanıcı gözle doğruladı (2026-12-03); uyku yolunu da kullanıcı doğruladı.
@@ -111,9 +111,15 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Ad ve logo (2026-12-07): görünen ad **RGBlite** (`UI/Logo.cs` `AppName`; pencere başlığı, tepsi, menü, Product). Logo kodla çiziliyor
   (saydam zemin, arka plan karesi yok — kullanıcı istedi; mavi/sarı/pembe iç içe daireler, kesişimler çarpma karışımı: yeşil/lacivert/turuncu,
   üçünün kesişimi koyu yeşil, ortada "RGBlite"; küçük boyutlarda yazısız). `Assets/rgblite.ico`
-  `RGBlight.exe --write-logo <yol.ico|yol.png>` ile üretilir, csproj `ApplicationIcon`. İç adlar (exe, `~/.rgblight`, `\RGBlight\` görevleri,
-  namespace) bilerek değişmedi: otomatik başlatma ve ayarlar bozulmasın.
-- Açık işler: kısayol tuşları, oyun modu, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
+  `RGBlite.exe --write-logo <yol.ico|yol.png>` ile üretilir, csproj `ApplicationIcon`.
+- **Kurulum (2026-12-07, kullanıcı Program Files + iç adların RGBlite olmasını seçti):** `C:\Program Files\RGBlite` (RGBlite.exe +
+  `OpenRGB\` alt klasörü), görevler `\RGBlite\OpenRGB Server` ve `\RGBlite\Autostart`, Başlat menüsü kısayolu, ayarlar `~/.rgblite`.
+  Kurulum ve HER GÜNCELLEME: `tools\install.ps1` (Release derler → `publish\RGBlite`, sonra tek UAC onayıyla kopyalar, görevleri kaydeder,
+  uygulamayı başlatır; sonuç `publish\install.log`). Kullanıcının UAC "Evet"i gerekir. Kaldırma: `tools\uninstall.ps1` (ayarlar kalır).
+  Eski `\RGBlight\` görevleri silindi. Proje klasörü, csproj adı ve namespace `RGBlight` kaldı. Geliştirme: `bin\Debug\RGBlite.exe --editor`
+  (kurulu kopyayı kapatıp), bitince install.ps1 ile kurulu kopyayı güncelle. Kullanıcı doğruladı: ışıklar çalışıyor, Başlat menüsü
+  kısayolu pencereyi açıyor (2026-12-07). Gerçek açılışta kendiliğinden başlama henüz gözlenmedi.
+- Açık işler: kısayol tuşları, oyun modu.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)
 1. Donanım: anakart, RAM, GPU, kasa fanları / RGB kontrolcüsü, klavye, fare

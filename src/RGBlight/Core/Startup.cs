@@ -3,9 +3,9 @@ using System.Diagnostics;
 namespace RGBlight.Core;
 
 /// <summary>
-/// "Start with Windows" uses a logon task registered once by tools/install-autostart-task.ps1
+/// "Start with Windows" uses a logon task registered by tools/install.ps1
 /// (the per-user Run key was skipped by Windows on this machine even when enabled).
-/// The task always runs "RGBlight.exe --autostart"; <see cref="AppConfig.AutoStart"/> decides whether we stay open,
+/// The task always runs "RGBlite.exe --autostart"; <see cref="AppConfig.AutoStart"/> decides whether we stay open,
 /// so switching it on/off needs no admin rights.
 /// </summary>
 public static class Startup
@@ -18,7 +18,7 @@ public static class Startup
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", @"/Query /TN ""\RGBlight\Autostart""")
+            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", @"/Query /TN ""\RGBlite\Autostart""")
             { UseShellExecute = false, CreateNoWindow = true });
             return p.WaitForExit(5000) && p.ExitCode == 0;
         }
