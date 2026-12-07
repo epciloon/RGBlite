@@ -111,6 +111,7 @@ public sealed class MainWindow : FluentWindow
             label.TextAlignment = TextAlignment.Center; label.TextWrapping = TextWrapping.NoWrap; label.TextTrimming = TextTrimming.CharacterEllipsis;
             p.Children.Add(label);
             var tile = Ui.Tile(p, () => _host.SetTheme(name), t == cur);
+            EnableReorder(tile, t);
             tile.ToolTip = name;
             _themes.Children.Add(tile);
         }
@@ -124,6 +125,47 @@ public sealed class MainWindow : FluentWindow
         });
     }
 
+    /// <summary>Drag a theme card onto another to move it there. A plain click still selects the theme.</summary>
+    private void EnableReorder(Border tile, Theme theme)
+    {
+        Point? down = null;
+        var normal = tile.BorderBrush;
+        tile.AllowDrop = true;
+        tile.PreviewMouseLeftButtonDown += (_, e) => down = e.GetPosition(this);
+        tile.PreviewMouseLeftButtonUp += (_, _) => down = null;
+        tile.MouseMove += (_, e) =>
+        {
+            if (down is not Point start || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+            var d = e.GetPosition(this) - start;
+            if (Math.Abs(d.X) < 8 && Math.Abs(d.Y) < 8) return;
+            down = null;
+            tile.Opacity = 0.5;
+            DragDrop.DoDragDrop(tile, new DataObject(typeof(Theme), theme), DragDropEffects.Move);
+            tile.Opacity = 1;
+        };
+        tile.DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(Theme)) ? DragDropEffects.Move : DragDropEffects.None;
+            if (e.Effects == DragDropEffects.Move) tile.BorderBrush = Ui.Accent; // where it will land
+            e.Handled = true;
+        };
+        tile.DragLeave += (_, _) => tile.BorderBrush = normal;
+        tile.Drop += (_, e) =>
+        {
+            tile.BorderBrush = normal;
+            if (e.Data.GetData(typeof(Theme)) is not Theme moved || moved == theme) return;
+            lock (Engine.Sync)
+            {
+                var list = _host.Config.Themes;
+                int to = list.IndexOf(theme);
+                list.Remove(moved);
+                list.Insert(Math.Min(to, list.Count), moved);
+            }
+            _host.Touch();
+            Reload();
+        };
+    }
+
     private void OnFixtures() => Dispatcher.BeginInvoke(BuildDevices);
 
     private void BuildDevices()
@@ -134,6 +176,8 @@ public sealed class MainWindow : FluentWindow
             list = _host.Engine.AllFixtures.Where(f => _host.Config.Layout.TryGetValue(f.Id, out var l) && !l.Hidden)
                 .Select(f => (f, _host.Config.Layout[f.Id].Label ?? f.Name)).ToList();
         static int Order(Fixture f) => f.Kind switch { FixtureKind.Matrix => 0, FixtureKind.Mouse => 1, FixtureKind.Linear => 2, _ => 3 };
+        // The single motherboard LED has no tile (user's choice); it still follows the theme.
+        list.RemoveAll(x => x.F.Id.EndsWith(":LED_C"));
         foreach (var (f, label) in list.OrderBy(x => Order(x.F)))
         {
             var p = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };

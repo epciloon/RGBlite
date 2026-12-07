@@ -1,7 +1,13 @@
 namespace RGBlight.Core;
 
 /// <summary>One adjustable number of an effect, shown as a slider in the UI.</summary>
-public sealed record ParamDef(string Key, string Label, double Min, double Max, double Step, string Format = "0.0");
+/// <param name="Invert">The slider runs the other way: its value is Min + Max − stored value
+/// ("Dalga kalınlığı" shows thickness while effects store repetitions).</param>
+public sealed record ParamDef(string Key, string Label, double Min, double Max, double Step, string Format = "0.0", bool Invert = false)
+{
+    public double ToSlider(double stored) => Invert ? Min + Max - stored : stored;
+    public double FromSlider(double slider) => Invert ? Min + Max - slider : slider;
+}
 
 /// <summary>UI metadata for an effect type: name, description, which colors/parameters it uses.</summary>
 public sealed record EffectInfo(
@@ -16,7 +22,8 @@ public sealed record EffectInfo(
 public static class EffectCatalog
 {
     private static readonly ParamDef Speed = new("Speed", "Hız", 0.1, 5, 0.1);
-    private static readonly ParamDef Scale = new("Scale", "Dalga sıklığı", 0.2, 5, 0.1);
+    // Stored as repetitions across the scene (more = thinner bands); shown as thickness: left thin, right thick.
+    private static readonly ParamDef Scale = new("Scale", "Dalga kalınlığı", 0.2, 5, 0.1, Invert: true);
     private static readonly ParamDef Angle = new("Angle", "Akış yönü (°)", 0, 345, 15, "0");
     private static ParamDef Density(string label) => new("Density", label, 0.05, 1, 0.05, "0.00");
     private static ParamDef Size(string label) => new("Size", label, 0, 1, 0.05, "0.00");

@@ -80,6 +80,9 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   kare 32 ms, ~28 fps, 6000 paket kayıpsız. Yalnızca LampArray autonomous modda görünür (özellik raporu 6, değer 1; OpenRGB algılaması bunu
   kapatır, bağlanınca yeniden gönderilir). `50 55` (kaydet) ASLA. Geri dönüş: config `DirectKeyboard=false`. Motor 56 fps, RAM 28.
   Kablolu (1AAE) hâlâ OpenRGB üzerinden, ayrı kutu. Sağ üstteki logo LED'i (17) ASUS id 0x88: G-Helper'da yok, 2026-12-07 denendi, sürücüye eklendi; kullanıcı efektle birlikte değiştiğini doğruladı. Uygulama içinde kullanıcı doğruladı (akıcı, boyalı tuşlar doğru; yeniden açılıştan ve uyku sonrası da iyi).
+- Arayüz düzeltmeleri (2026-12-07): "Dalga sıklığı" → "Dalga kalınlığı" (`ParamDef.Invert`: kaydırıcı = Min+Max−Scale, solda ince
+  sağda kalın; kayıtlı temalar değişmez). Ana penceredeki "Anakart LED" kutusu kaldırıldı (LED efekti almaya devam eder). Tema kartları
+  sürükle-bırak ile sıralanır (`MainWindow.EnableReorder`, `Config.Themes` sırası).
 - Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
 - Fare senkronu (2026-12-03): kullanıcı "Akış"ta fare senkron değil dedi; motor 30→56 olunca başladığı sanılıyor. Fare 28 fps yapılınca kullanıcı "uyumlu" dedi; 28 üstüne çıkarma. DPI yazma kullanıcı isteğiyle sonraya kaldı.
 - Gigabyte (2026-12-03): RGB Fusion parçaları (`GBT_rgbMotherboard_UC`, `GBT_RGB_Sync_Control`) zaten kaldırılmış. RAM/SSD ışık ekranı

@@ -71,15 +71,16 @@ public sealed class EffectPanel : UserControl
         var spec = _spec;
         foreach (var p in info.Params)
         {
-            var value = Ui.Text(EffectCatalog.GetParam(spec, p.Key).ToString(p.Format), 12, 0.7);
+            double start = p.ToSlider(EffectCatalog.GetParam(spec, p.Key));
+            var value = Ui.Text(start.ToString(p.Format), 12, 0.7);
             value.Width = 36; value.TextAlignment = TextAlignment.Right;
             var dock = new DockPanel();
             DockPanel.SetDock(value, Dock.Right);
             dock.Children.Add(value);
-            dock.Children.Add(Ui.Slider(p.Min, p.Max, p.Step, EffectCatalog.GetParam(spec, p.Key), v =>
+            dock.Children.Add(Ui.Slider(p.Min, p.Max, p.Step, start, v =>
             {
                 value.Text = v.ToString(p.Format);
-                lock (Engine.Sync) EffectCatalog.SetParam(spec, p.Key, v);
+                lock (Engine.Sync) EffectCatalog.SetParam(spec, p.Key, p.FromSlider(v));
                 Changed?.Invoke();
             }));
             _body.Children.Add(Ui.Row(p.Label, dock));
