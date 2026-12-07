@@ -108,6 +108,11 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   **1'den sayıyor** (G-Helper'daki gibi 0'dan değil; DPI düğmesine basılırken 3→4→1 görüldü). Fare penceresi açıkken 2 sn'de bir okunur;
   kullanıcı "farenin ışığıyla aynı" dedi. Kademe değiştirme `51 31 09 00 n` (n 1'den; 0 → `FF AA` red), kaydedilmez; pencerede
   kademe solundaki yuvarlak işarete tıklayınca geçer, kullanıcı doğruladı.
+- Ad ve logo (2026-12-07): görünen ad **RGBlite** (`UI/Logo.cs` `AppName`; pencere başlığı, tepsi, menü, Product). Logo kodla çiziliyor
+  (saydam zemin, arka plan karesi yok — kullanıcı istedi; mavi/sarı/pembe iç içe daireler, kesişimler çarpma karışımı: yeşil/lacivert/turuncu,
+  üçünün kesişimi koyu yeşil, ortada "RGBlite"; küçük boyutlarda yazısız). `Assets/rgblite.ico`
+  `RGBlight.exe --write-logo <yol.ico|yol.png>` ile üretilir, csproj `ApplicationIcon`. İç adlar (exe, `~/.rgblight`, `\RGBlight\` görevleri,
+  namespace) bilerek değişmedi: otomatik başlatma ve ayarlar bozulmasın.
 - Açık işler: kısayol tuşları, oyun modu, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)

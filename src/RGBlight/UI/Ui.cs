@@ -14,6 +14,9 @@ internal static class Ui
     public static readonly Brush Accent = Fixed(255, 76, 170, 245);
     private static Brush Fixed(byte a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb(a, r, g, b)); x.Freeze(); return x; }
 
+    private static readonly Lazy<System.Windows.Media.ImageSource> WindowIcon = new(() => Logo.Image(64, withText: false));
+    private static readonly Lazy<System.Windows.Media.ImageSource> TitleIcon = new(() => Logo.Image(32, withText: false));
+
     public static FrameworkElement Icon(string name, double size = 20) => new SymbolIcon(
         Enum.TryParse<SymbolRegular>(name, out var s) ? s : SymbolRegular.Circle24) { FontSize = size, VerticalAlignment = VerticalAlignment.Center };
 
@@ -91,7 +94,8 @@ internal static class Ui
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition());
-        grid.Children.Add(new TitleBar { Title = title, ShowMaximize = false });
+        w.Icon = WindowIcon.Value; // taskbar and Alt+Tab
+        grid.Children.Add(new TitleBar { Title = title, ShowMaximize = false, Icon = new ImageIcon { Source = TitleIcon.Value, Width = 16, Height = 16 } });
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Padding = new Thickness(16, 0, 10, 14) };
         Grid.SetRow(scroll, 1);
         grid.Children.Add(scroll);

@@ -13,6 +13,13 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Developer aids: write the logo files (RGBlight.exe --write-logo <file.ico|file.png>).
+        if (args.Length == 2 && args[0] == "--write-logo")
+        {
+            if (args[1].EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) Logo.SaveIco(args[1]);
+            else using (var b = Logo.Draw(512, withText: true)) b.Save(args[1], System.Drawing.Imaging.ImageFormat.Png);
+            return;
+        }
         using var mutex = new Mutex(true, @"Local\RGBlight.SingleInstance", out bool created);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RGBlight.Show");
         if (!created)

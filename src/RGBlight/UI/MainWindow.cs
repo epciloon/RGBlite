@@ -66,7 +66,7 @@ public sealed class MainWindow : FluentWindow
         root.Children.Add(buttons);
         _status.Margin = new Thickness(2, 10, 0, 0);
         root.Children.Add(_status);
-        Ui.Frame(this, "RGBlight", root);
+        Ui.Frame(this, Logo.AppName, root);
 
         _fx.Changed += () => _host.Touch();
         _host.ThemeSwitched += Reload;

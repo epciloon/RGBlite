@@ -42,7 +42,7 @@ public sealed class AppHost : IDisposable
         if (Config.EnableMouse) backends.Add(Mouse = new KerisMouseBackend());
         Engine = new Engine(Config, backends);
 
-        _tray = new WF.NotifyIcon { Icon = MakeIcon(), Text = "RGBlight", Visible = true, ContextMenuStrip = _menu };
+        _tray = new WF.NotifyIcon { Icon = Logo.TrayIcon(), Text = Logo.AppName, Visible = true, ContextMenuStrip = _menu };
         _tray.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) OpenWindow(); };
         _menu.Opening += (_, _) => BuildMenu();
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); lock (Engine.Sync) Config.Save(); };
@@ -58,7 +58,7 @@ public sealed class AppHost : IDisposable
     private void BuildMenu()
     {
         _menu.Items.Clear();
-        _menu.Items.Add(new WF.ToolStripMenuItem("RGBlight") { Enabled = false, Font = new SD.Font("Segoe UI Semibold", 9.5f) });
+        _menu.Items.Add(new WF.ToolStripMenuItem(Logo.AppName) { Enabled = false, Font = new SD.Font("Segoe UI Semibold", 9.5f) });
         foreach (var b in Engine.Backends)
             _menu.Items.Add(new WF.ToolStripMenuItem($"{b.Name}: {b.Status}") { Enabled = false });
         _menu.Items.Add(new WF.ToolStripSeparator());
@@ -135,22 +135,6 @@ public sealed class AppHost : IDisposable
         _tray.Dispose();
         Engine.Dispose();
         Config.Save();
-    }
-
-    /// <summary>Draws a small rainbow ring icon so we don't need an .ico file.</summary>
-    private static SD.Icon MakeIcon()
-    {
-        using var bmp = new SD.Bitmap(32, 32);
-        using (var g = SD.Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            for (int i = 0; i < 12; i++)
-            {
-                using var pen = new SD.Pen(Rgb.FromHsv(i / 12.0, 1, 1).ToColor(), 5f);
-                g.DrawArc(pen, 4, 4, 24, 24, i * 30 - 90, 31);
-            }
-        }
-        return SD.Icon.FromHandle(bmp.GetHicon());
     }
 
     /// <summary>Dark, flat tray menu that fits the Windows 11 look.</summary>
