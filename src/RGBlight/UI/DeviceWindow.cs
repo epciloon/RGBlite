@@ -101,6 +101,7 @@ public sealed class DeviceWindow : FluentWindow
         var sliders = new Slider[4];
         var rows = new Border[4];
         var dots = new System.Windows.Shapes.Ellipse[4];
+        var checks = new Border[4];
         var lastRead = new string[4]; // value last read from the mouse, so a refresh never overwrites your edit
         var dpiPanel = new StackPanel();
         for (int k = 0; k < 4; k++)
@@ -117,7 +118,19 @@ public sealed class DeviceWindow : FluentWindow
             var dock = new DockPanel();
             var dot = dots[k] = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, Margin = new Thickness(0, 0, 8, 0), Fill = System.Windows.Media.Brushes.Gray, ToolTip = "Farenin bu kademede yaktığı renk" };
             var label = Ui.Text($"{k + 1}.", 12, 0.6); label.Width = 18;
+            // Round tick: shows the active level, and clicking it switches the mouse to that level.
+            int level = k;
+            var check = checks[k] = new Border
+            {
+                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 8, 0), Cursor = System.Windows.Input.Cursors.Hand,
+                BorderThickness = new Thickness(1.5), BorderBrush = MediaColors.Brush(new Rgb(140, 140, 150)), Background = System.Windows.Media.Brushes.Transparent,
+                ToolTip = "Fareyi bu kademeye geçir",
+                Child = new System.Windows.Controls.TextBlock { Text = "", FontSize = 12, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.White },
+            };
+            check.MouseLeftButtonUp += (_, _) => { status.Text = $"Fare {level + 1}. kademeye geçiriliyor…"; _host.Mouse.SetActiveLevel(level); };
+            DockPanel.SetDock(check, Dock.Left);
             DockPanel.SetDock(dot, Dock.Left); DockPanel.SetDock(label, Dock.Left); DockPanel.SetDock(box, Dock.Right);
+            dock.Children.Add(check);
             dock.Children.Add(dot); dock.Children.Add(label); dock.Children.Add(box); dock.Children.Add(slider);
             var row = rows[k] = new Border
             {
@@ -143,7 +156,7 @@ public sealed class DeviceWindow : FluentWindow
             _host.Mouse.SetDpi(values.ToArray());
         });
         apply.HorizontalAlignment = HorizontalAlignment.Left;
-        apply.Margin = new Thickness(46, 4, 0, 0);
+        apply.Margin = new Thickness(74, 4, 0, 0);
         dpiPanel.Children.Add(apply);
 
         var p = new StackPanel();
@@ -172,7 +185,11 @@ public sealed class DeviceWindow : FluentWindow
                 rows[k].BorderBrush = active ? MediaColors.Brush(c) : System.Windows.Media.Brushes.Transparent;
                 rows[k].Background = active ? MediaColors.Brush(c, 40) : System.Windows.Media.Brushes.Transparent;
                 rows[k].ToolTip = active ? "Fare şu an bu kademede" : null;
+                checks[k].Background = active ? MediaColors.Brush(c) : System.Windows.Media.Brushes.Transparent;
+                checks[k].BorderBrush = active ? MediaColors.Brush(c) : MediaColors.Brush(new Rgb(140, 140, 150));
+                ((System.Windows.Controls.TextBlock)checks[k].Child).Text = active ? "✓" : "";
             }
+            if (status.Text.Contains("geçiriliyor")) status.Text = "";
             if (status.Text.StartsWith("Fareye")) status.Text = "Kaydedildi: fare kapatılıp açılınca da kalır. (50'nin katlarına yuvarlanır)";
             polling.Text = i.PollingHz > 0 ? $"{i.PollingHz} Hz" : "?";
             sleep.Text = i.Sleep;

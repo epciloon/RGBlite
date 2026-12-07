@@ -91,7 +91,8 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   kapanıp açılınca değer 1900'e döndü (2026-12-07 deneme) → kullanıcı `50 03` denemesini onayladı: 1950 kaydedildi, kapat-aç sonrası 1950 kaldı; sonra 1900 yazılıp kaydedildi. Renkler ve tarama hızı değişmedi. Uygulamada `KerisMouseBackend.SetDpi` (değişen kademeler + tek `50 03`), fare penceresinde DPI kutuları; tarama hızı ve uyku henüz salt okunur (yazma komutları denenmedi). Kullanıcı uygulamadan DPI değiştirdi (9500, 42000, 1900), "değişti" dedi. Auto mode sınıflandırıcısı ilk denemeyi engelledi; kullanıcı açık onay verince geçti.
 - Fare kademe göstergesi (2026-12-07): kademe renkleri `12 04 03` (kırmızı/mavi/yeşil/mor), etkin kademe `12 00` yanıtının 12. baytı,
   **1'den sayıyor** (G-Helper'daki gibi 0'dan değil; DPI düğmesine basılırken 3→4→1 görüldü). Fare penceresi açıkken 2 sn'de bir okunur;
-  kullanıcı "farenin ışığıyla aynı" dedi.
+  kullanıcı "farenin ışığıyla aynı" dedi. Kademe değiştirme `51 31 09 00 n` (n 1'den; 0 → `FF AA` red), kaydedilmez; pencerede
+  kademe solundaki yuvarlak işarete tıklayınca geçer, kullanıcı doğruladı.
 - Açık işler: kısayol tuşları, oyun modu, uygulamayı derleme klasörü yerine sabit bir konuma kurmak.
 
 ## Başlangıçta bilinmeyenler (çözüldü, bkz. HARDWARE.md)

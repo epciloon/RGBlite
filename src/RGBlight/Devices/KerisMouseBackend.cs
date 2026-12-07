@@ -82,6 +82,15 @@ public sealed class KerisMouseBackend : ILightBackend
                 bool more = _signal.WaitOne(60);
                 if (!_running) break;
                 if (Interlocked.Exchange(ref _dpiWanted, null) is int[] dpi) WriteDpi(dpi);
+                int level = Interlocked.Exchange(ref _levelWanted, -1);
+                if (level >= 0)
+                {
+                    // 51 31 09 00 n switches the active level; n counts from 1 (0 is refused). Verified 2026-12-07. Not saved.
+                    var b = new byte[_reportLen];
+                    b[0] = _reportId; b[1] = 0x51; b[2] = 0x31; b[3] = 0x09; b[4] = 0; b[5] = (byte)(level + 1);
+                    Command(b);
+                    Log.Info($"Mouse: active DPI level -> {level + 1}");
+                }
                 if (_infoWanted)
                 {
                     _infoWanted = false;
@@ -127,6 +136,15 @@ public sealed class KerisMouseBackend : ILightBackend
     // ---- changing DPI ------------------------------------------------------------------------------
     // Verified on this mouse (2026-12-07): 51 31 sets a level, 50 03 stores it so it survives switching off.
     private int[] _dpiWanted;
+    private int _levelWanted = -1;
+
+    /// <summary>Makes the mouse use DPI level <paramref name="level"/> (0-based), like pressing its DPI button.</summary>
+    public void SetActiveLevel(int level)
+    {
+        Interlocked.Exchange(ref _levelWanted, Math.Clamp(level, 0, 3));
+        _infoWanted = true;
+        _signal.Set();
+    }
     public const int MinDpi = 100, MaxDpi = 42000, DpiStep = 50;
 
     /// <summary>Writes the DPI levels that differ, saves them in the mouse, then reads everything back.</summary>
