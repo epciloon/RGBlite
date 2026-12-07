@@ -14,6 +14,7 @@ public sealed class AppHost : IDisposable
     public Engine Engine { get; }
     public OpenRgbBackend OpenRgb { get; }
     public KerisMouseBackend Mouse { get; }
+    public ScopeKeyboardBackend Keyboard { get; }
     private readonly WF.NotifyIcon _tray;
     private readonly WF.ContextMenuStrip _menu = new() { Renderer = new DarkMenuRenderer(), ShowImageMargin = false };
     private MainWindow _window;
@@ -29,8 +30,13 @@ public sealed class AppHost : IDisposable
         var backends = new List<ILightBackend> { OpenRgb };
         if (Config.DirectKeyboard)
         {
-            var keyboard = new ScopeKeyboardBackend();
+            var keyboard = Keyboard = new ScopeKeyboardBackend();
             backends.Add(keyboard);
+            keyboard.Bindings = () =>
+            {
+                lock (Engine.Sync)
+                    return Config.KeyBindings.Where(kv => int.TryParse(kv.Key, out _)).ToDictionary(kv => int.Parse(kv.Key), kv => kv.Value);
+            };
             OpenRgb.FixturesChanged += keyboard.Release;
         }
         if (Config.EnableMouse) backends.Add(Mouse = new KerisMouseBackend());

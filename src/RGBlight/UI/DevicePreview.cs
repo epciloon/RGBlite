@@ -25,6 +25,13 @@ public sealed class DevicePreview : FrameworkElement
 
     public Rgb PaintColor { get; set; } = new(255, 0, 0);
 
+    /// <summary>Key-binding mode: a click picks a key (<see cref="KeyPicked"/>, LED number) instead of painting.</summary>
+    public bool AssignMode { get; set; }
+    public int SelectedLed { get; set; } = -1;
+    public event Action<int> KeyPicked;
+    /// <summary>Marks keys that have a binding (by LED number).</summary>
+    public Func<int, bool> IsBound;
+
     private static readonly Typeface Font = new("Segoe UI");
     private static readonly Brush KeyFill = Freeze(new SolidColorBrush(Color.FromRgb(30, 30, 33)));
     private static readonly Pen OutlinePen = Freeze(new Pen(Freeze(new SolidColorBrush(Color.FromRgb(235, 235, 240))), 2.2));
@@ -75,7 +82,16 @@ public sealed class DevicePreview : FrameworkElement
             var brush = MediaColors.Brush(lit ? c : new Rgb(62, 62, 68));
             if (keys)
             {
-                dc.DrawGeometry(KeyFill, new Pen(brush, hot ? 3.2 : 1.8), p.Shape);
+                bool selected = AssignMode && p.Leds.Contains(SelectedLed);
+                dc.DrawGeometry(KeyFill, new Pen(selected ? Brushes.White : brush, selected ? 3.4 : hot ? 3.2 : 1.8), p.Shape);
+                if (IsBound != null && IsBound(p.Leds[0]))
+                {
+                    var bb = p.Shape.Bounds;
+                    var tri = new StreamGeometry();
+                    using (var g = tri.Open()) { g.BeginFigure(new Point(bb.Left + 2, bb.Bottom - 2), true, true); g.LineTo(new Point(bb.Left + 12, bb.Bottom - 2), true, false); g.LineTo(new Point(bb.Left + 2, bb.Bottom - 12), true, false); }
+                    tri.Freeze();
+                    dc.DrawGeometry(Ui.Accent, null, tri);
+                }
                 var t = Label(p.Label, Brushes.White);
                 dc.DrawText(t, new Point(p.Center.X - t.Width / 2, p.Center.Y - t.Height / 2));
                 if (painted.Contains(led)) dc.DrawEllipse(Brushes.White, null, new Point(p.Shape.Bounds.Right - 6, p.Shape.Bounds.Top + 6), 1.8, 1.8);
@@ -201,7 +217,16 @@ public sealed class DevicePreview : FrameworkElement
         _host.Touch();
     }
 
-    protected override void OnMouseDown(MouseButtonEventArgs e) { CaptureMouse(); Apply(e.GetPosition(this), e.ChangedButton == MouseButton.Right); }
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        if (AssignMode)
+        {
+            if (Hit(e.GetPosition(this)) is { } part) { SelectedLed = part.Leds[0]; KeyPicked?.Invoke(part.Leds[0]); InvalidateVisual(); }
+            return;
+        }
+        CaptureMouse();
+        Apply(e.GetPosition(this), e.ChangedButton == MouseButton.Right);
+    }
     protected override void OnMouseUp(MouseButtonEventArgs e) => ReleaseMouseCapture();
     protected override void OnMouseLeave(MouseEventArgs e) => _hover = null;
     protected override void OnMouseMove(MouseEventArgs e)

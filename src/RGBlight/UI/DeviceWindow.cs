@@ -44,6 +44,11 @@ public sealed class DeviceWindow : FluentWindow
         root.Children.Add(_preview);
         root.Children.Add(Ui.Text("Renk seçip tıklayın ya da sürükleyin. Sağ tık boyayı siler. Boyalı yerlerde efekt görünmez.", 11.5, 0.6));
         if (mouse && host.Mouse != null) root.Children.Add(MouseInfoSection());
+        if (keyboard && host.Keyboard != null && f.Id == "orgb:ROG OMNI RECEIVER:Keyboard")
+        {
+            root.Children.Add(KeyBindingSection());
+            root.Children.Add(KeyboardInfoSection());
+        }
         root.Children.Add(Advanced(f, layout));
         Ui.Frame(this, layout.Label ?? f.Name, root);
 
@@ -201,6 +206,149 @@ public sealed class DeviceWindow : FluentWindow
         refresh.Start();
         Closed += (_, _) => { refresh.Stop(); _host.Mouse.InfoChanged -= Show; };
         _host.Mouse.RequestInfo();
+        return p;
+    }
+
+    /// <summary>Battery of the wireless keyboard (read every minute).</summary>
+    /// <summary>Key bindings: switch on the mode, click a key in the drawing, choose what it should do.
+    /// Kept in the app's config and sent to the keyboard after every (re)connect; nothing is saved in the keyboard.</summary>
+    private UIElement KeyBindingSection()
+    {
+        var p = new StackPanel();
+        var mode = new ToggleSwitch { Content = "Tuş atama modu (tuşa tıklayınca boyamaz, seçer)" };
+        p.Children.Add(Ui.Section("Keyboard24", Ui.Text("Tuş atama"), mode));
+
+        var selected = Ui.Text("Modu açıp çizimde bir tuşa tıklayın.", 13);
+        var kind = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var k in new[] { "Varsayılan (kendisi)", "Başka bir tuş", "Medya tuşu", "Fare tıklaması", "Kısayol (tuşlar birlikte)" }) kind.Items.Add(k);
+        var target = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        var mods = KeyCodes.Modifiers.Select(m => new CheckBox { Content = m.Name, Margin = new Thickness(0, 0, 12, 0), Tag = m.Code }).ToArray();
+        var modRow = new WrapPanel(); foreach (var m in mods) modRow.Children.Add(m);
+        var status = Ui.Text("", 11.5, 0.6);
+        var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var targetRow = Ui.Row("Hedef", target);
+        var modsRow = Ui.Row("Birlikte basılacak", modRow);
+        int src = 0;
+
+        (string, int)[] Choices() => kind.SelectedIndex switch
+        {
+            1 or 4 => KeyCodes.Keys, 2 => KeyCodes.Media, 3 => KeyCodes.Mouse, _ => Array.Empty<(string, int)>(),
+        };
+        void ShowKind()
+        {
+            target.Items.Clear();
+            foreach (var c in Choices()) target.Items.Add(c.Item1);
+            targetRow.Visibility = Choices().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            modsRow.Visibility = kind.SelectedIndex == 4 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        kind.SelectionChanged += (_, _) => ShowKind();
+
+        void RefreshList()
+        {
+            list.Children.Clear();
+            List<KeyValuePair<string, KeyBinding>> items;
+            lock (Engine.Sync) items = _host.Config.KeyBindings.ToList();
+            if (items.Count == 0) { list.Children.Add(Ui.Text("Atanmış tuş yok.", 12, 0.6)); return; }
+            foreach (var (key, b) in items.OrderBy(x => KeyCodes.Name(int.Parse(x.Key))))
+            {
+                int code = int.Parse(key);
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var remove = Ui.Button("Kaldır", "Dismiss24", () => Save(code, null));
+                DockPanel.SetDock(remove, Dock.Right);
+                row.Children.Add(remove);
+                row.Children.Add(Ui.Text($"{KeyCodes.Name(code)}  →  {KeyCodes.Describe(b)}", 13));
+                list.Children.Add(row);
+            }
+        }
+
+        void Save(int code, KeyBinding b)
+        {
+            lock (Engine.Sync)
+            {
+                if (b == null) _host.Config.KeyBindings.Remove(code.ToString());
+                else _host.Config.KeyBindings[code.ToString()] = b;
+            }
+            _host.Keyboard.UpdateBindings(b == null ? new[] { code } : null);
+            _host.Touch();
+            _preview.InvalidateVisual();
+            RefreshList();
+            status.Text = b == null ? $"{KeyCodes.Name(code)} eski haline döndü." : $"{KeyCodes.Name(code)} → {KeyCodes.Describe(b)} gönderildi.";
+        }
+
+        var apply = Ui.Button("Uygula", null, () =>
+        {
+            if (src == 0) { status.Text = "Önce çizimde bir tuş seçin."; return; }
+            var choices = Choices();
+            KeyBinding b = kind.SelectedIndex switch
+            {
+                0 => null,
+                1 when target.SelectedIndex >= 0 => new KeyBinding { Type = "key", Code = choices[target.SelectedIndex].Item2 },
+                2 when target.SelectedIndex >= 0 => new KeyBinding { Type = "media", Code = choices[target.SelectedIndex].Item2 },
+                3 when target.SelectedIndex >= 0 => new KeyBinding { Type = "mouse", Code = choices[target.SelectedIndex].Item2 },
+                4 when target.SelectedIndex >= 0 => new KeyBinding
+                {
+                    Type = "combo",
+                    Keys = mods.Where(m => m.IsChecked == true).Select(m => (int)m.Tag).Append(choices[target.SelectedIndex].Item2).ToList(),
+                },
+                _ => new KeyBinding { Code = -1 },
+            };
+            if (b?.Code == -1) { status.Text = "Bir hedef seçin."; return; }
+            if (b != null && b.Type != "combo" && b.Code == src) b = null; // to itself = default
+            Save(src, b);
+        });
+        apply.HorizontalAlignment = HorizontalAlignment.Left;
+
+        var editor = new StackPanel { IsEnabled = false };
+        editor.Children.Add(Ui.Row("Seçili tuş", selected));
+        editor.Children.Add(Ui.Row("Ne yapsın", kind));
+        editor.Children.Add(targetRow);
+        editor.Children.Add(modsRow);
+        editor.Children.Add(Ui.Row("", apply));
+        p.Children.Add(editor);
+        p.Children.Add(Ui.Row("", status));
+        p.Children.Add(Ui.Text("Atanmış tuşlar (çizimde sol altta mavi işaretli):", 12, 0.75));
+        p.Children.Add(list);
+        p.Children.Add(Ui.Text("Atamalar klavyenin hafızasına yazılmaz; uygulama klavye her bağlandığında yeniden gönderir. Uygulama kapalıyken çalışmazlar.", 11.5, 0.55));
+
+        _preview.IsBound = led => led < KeyCodes.ByLed.Length && KeyCodes.ByLed[led] != 0 && _host.Config.KeyBindings.ContainsKey(KeyCodes.ByLed[led].ToString());
+        mode.Checked += (_, _) => { _preview.AssignMode = true; editor.IsEnabled = true; };
+        mode.Unchecked += (_, _) => { _preview.AssignMode = false; _preview.SelectedLed = -1; editor.IsEnabled = false; _preview.InvalidateVisual(); };
+        _preview.KeyPicked += led =>
+        {
+            src = led < KeyCodes.ByLed.Length ? KeyCodes.ByLed[led] : 0;
+            if (src == 0) { selected.Text = "Bu tuşa atama yapılamıyor (Fn ve logo ışığı)."; return; }
+            selected.Text = KeyCodes.Name(src);
+            KeyBinding cur;
+            lock (Engine.Sync) _host.Config.KeyBindings.TryGetValue(src.ToString(), out cur);
+            kind.SelectedIndex = cur == null ? 0 : cur.Type switch { "media" => 2, "mouse" => 3, "combo" => 4, _ => 1 };
+            ShowKind();
+            foreach (var m in mods) m.IsChecked = cur?.Type == "combo" && cur.Keys.Contains((int)m.Tag);
+            int want = cur == null ? -1 : cur.Type == "combo" ? cur.Keys.Last() : cur.Code;
+            target.SelectedIndex = Array.FindIndex(Choices(), c => c.Item2 == want);
+            status.Text = "";
+        };
+        kind.SelectedIndex = 0;
+        RefreshList();
+        return p;
+    }
+
+    private UIElement KeyboardInfoSection()
+    {
+        var battery = Ui.Text("okunuyor…"); var sleep = Ui.Text("");
+        var p = new StackPanel();
+        p.Children.Add(Ui.Section("Info24", Ui.Text("Klavye bilgileri")));
+        p.Children.Add(Ui.Row("Pil", battery));
+        p.Children.Add(Ui.Row("Uyku süresi", sleep));
+        void Show() => Dispatcher.BeginInvoke(() =>
+        {
+            if (_host.Keyboard.Info is not { } i) return;
+            battery.Text = $"%{i.Battery}" + (i.Charging ? " (şarj oluyor)" : "");
+            sleep.Text = i.Sleep;
+        });
+        _host.Keyboard.InfoChanged += Show;
+        Closed += (_, _) => _host.Keyboard.InfoChanged -= Show;
+        Show();
+        _host.Keyboard.RequestInfo();
         return p;
     }
 

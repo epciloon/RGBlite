@@ -83,6 +83,18 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
 - Arayüz düzeltmeleri (2026-12-07): "Dalga sıklığı" → "Dalga kalınlığı" (`ParamDef.Invert`: kaydırıcı = Min+Max−Scale, solda ince
   sağda kalın; kayıtlı temalar değişmez). Ana penceredeki "Anakart LED" kutusu kaldırıldı (LED efekti almaya devam eder). Tema kartları
   sürükle-bırak ile sıralanır (`MainWindow.EnableReorder`, `Config.Themes` sırası).
+- Klavye pili (2026-12-07): `02 12 01` → [6] pil %, [9]=1 şarj, [7] uyku (fare tablosu). Dakikada bir okunur; klavye penceresinde
+  ve ana penceredeki kutularda (fare dahil) gösterilir. Salt okuma.
+- Klavye tuş atama (ARAŞTIRILDI, YAZILMADI; G-Helper AsusKeyboard.cs): tek tuş `51 20 src 00 dstLo dstHi`, kısayol/makro
+  `51 18 02 00 src` + `53 src adet bayrak (kod, 2=bas/1=bırak,0,0)… FF` (gecikme yok). Kodlar LED id'si DEĞİL, AuraKeyboardLayouts.Keys
+  "wire code" (ör. A=0x1F, Esc=0x6E, F1=0x70); medya: Oynat 0xB7, Sessiz 0xB8, Ses+ 0xBB, Ses− 0xBC. Sıfırlama: src→src. Klavye mevcut
+  atamaları geri okuyamaz. Kaydetme gerekip gerekmediği bilinmiyor (G-Helper yalnızca sıfırlamada `50 55` gönderiyor). Fn katmanı yok.
+  Uygulama başlatma (0xC200) PC tarafında dinleyici ister, ayrıntısı bulunamadı. Kullanıcı onayı olmadan tuş yazma.
+  DENEME (2026-12-07, onaylı): `02 51 20 4B 00 B8 00` (Ins→Sessiz) kabul edildi ve çalıştı; klavye kapatılıp açılınca SİLİNDİ.
+  Sonra Ins→Ins (`4B 00 4B 00`) yazıldı. Kod tablosu: G-Helper AuraKeyboardLayouts.Keys (Ins 0x4B, Del 0x4C, F1 0x70 …).
+- Tuş atama özelliği (2026-12-07, kullanıcı "uygulama göndersin" dedi): `Core/KeyBindings.cs` (LED→kod tablosu `KeyCodes.ByLed`, hedefler),
+  `AppConfig.KeyBindings`, `ScopeKeyboardBackend.SendBindings` (bağlanınca/uyanınca/değişince; kaldırılan tuş src→src). Klavye penceresinde
+  "Tuş atama modu": tuşa tıkla, hedef seç (tuş / medya / fare / kısayol). Tek tuş ve kısayol atamasını kullanıcı uygulamadan denedi, ikisi de çalıştı (2026-12-07).
 - Fare bilgisi yalnızca okunuyor (`KerisMouseBackend.ReadInfo`): pil, DPI kademeleri, tarama hızı, uyku. Yazma henüz yok.
 - Fare senkronu (2026-12-03): kullanıcı "Akış"ta fare senkron değil dedi; motor 30→56 olunca başladığı sanılıyor. Fare 28 fps yapılınca kullanıcı "uyumlu" dedi; 28 üstüne çıkarma. DPI yazma kullanıcı isteğiyle sonraya kaldı.
 - Gigabyte (2026-12-03): RGB Fusion parçaları (`GBT_rgbMotherboard_UC`, `GBT_RGB_Sync_Control`) zaten kaldırılmış. RAM/SSD ışık ekranı

@@ -80,6 +80,7 @@ public sealed class KerisMouseBackend : ILightBackend
                 if (_stream == null && !Open()) { _signal.WaitOne(5000); continue; }
                 // Same rhythm as the keyboard: every second engine frame, or the last one when no more arrive.
                 bool more = _signal.WaitOne(60);
+                if (Environment.TickCount64 >= _nextBattery) { _nextBattery = Environment.TickCount64 + 60_000; _infoWanted = true; } // battery for the main window
                 if (!_running) break;
                 if (Interlocked.Exchange(ref _dpiWanted, null) is int[] dpi) WriteDpi(dpi);
                 int level = Interlocked.Exchange(ref _levelWanted, -1);
@@ -136,6 +137,7 @@ public sealed class KerisMouseBackend : ILightBackend
     // ---- changing DPI ------------------------------------------------------------------------------
     // Verified on this mouse (2026-12-07): 51 31 sets a level, 50 03 stores it so it survives switching off.
     private int[] _dpiWanted;
+    private long _nextBattery;
     private int _levelWanted = -1;
 
     /// <summary>Makes the mouse use DPI level <paramref name="level"/> (0-based), like pressing its DPI button.</summary>

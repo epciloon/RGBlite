@@ -47,6 +47,32 @@ public sealed class ScopeKeyboardBackend : ILightBackend
     public IReadOnlyList<Fixture> Fixtures { get; private set; } = Array.Empty<Fixture>();
     public event Action FixturesChanged;
 
+    // ---- battery (query only) ----------------------------------------------------------------------
+    /// <param name="Sleep">Idle time before the keyboard turns its lights off / sleeps, as text.</param>
+    public sealed record KeyboardInfo(int Battery, bool Charging, string Sleep);
+    public KeyboardInfo Info { get; private set; }
+    public event Action InfoChanged;
+    private long _nextInfo;
+    public void RequestInfo() { _nextInfo = 0; _signal.Set(); }
+
+    /// <summary>02 12 01 → [6] battery %, [9] 1 = charging, [7] sleep setting (same table as the mouse).</summary>
+    private void ReadInfo()
+    {
+        var b = new byte[64];
+        b[0] = 0x02; b[1] = 0x12; b[2] = 0x01;
+        _stream.Write(b);
+        for (int i = 0; i < 6; i++)
+        {
+            byte[] r;
+            try { r = _stream.Read(); } catch (TimeoutException) { continue; }
+            if (r.Length < 10 || r[1] != 0x12 || r[2] != 0x01) continue; // late answers to color packets
+            string[] sleep = { "1 dakika", "2 dakika", "3 dakika", "5 dakika", "10 dakika" };
+            Info = new KeyboardInfo(r[6], r[9] == 1, r[7] < sleep.Length ? sleep[r[7]] : "kapalı");
+            InfoChanged?.Invoke();
+            return;
+        }
+    }
+
     public ScopeKeyboardBackend()
     {
         var names = new string[102];
@@ -117,7 +143,9 @@ public sealed class ScopeKeyboardBackend : ILightBackend
             {
                 if (_stream == null && !Open()) { _signal.WaitOne(5000); continue; }
 
-                if (_release) { _release = false; SetAutonomous(); _full = true; }
+                if (_release) { _release = false; SetAutonomous(); _full = true; _bindingsDirty = true; }
+                if (_silent == 0 && _bindingsDirty) { _bindingsDirty = false; SendBindings(); }
+                if (_silent == 0 && Environment.TickCount64 >= _nextInfo) { _nextInfo = Environment.TickCount64 + 60_000; ReadInfo(); }
 
                 // Asleep, switched off or on the cable: ask only now and then.
                 if (_silent >= 4) { Status = "Yanıt yok (uyuyor ya da kabloda)"; Thread.Sleep(700); _full = true; }
@@ -225,6 +253,83 @@ public sealed class ScopeKeyboardBackend : ILightBackend
         if (_intervals.Count < 300) return;
         var s = _intervals.OrderBy(x => x).ToList();
         Log.Info($"Keyboard frame interval ms: p5 {s[15]:F1}, median {s[150]:F1}, p95 {s[285]:F1}, max {s[299]:F1}");
+    }
+
+    // ---- key bindings ------------------------------------------------------------------------------
+    // The keyboard forgets bindings when switched off (tested 2026-12-07), and nothing is saved in it on
+    // purpose: the app sends them after every (re)connect and wake-up.
+    /// <summary>Supplies the bindings to send (source wire code → binding).</summary>
+    public Func<IReadOnlyDictionary<int, KeyBinding>> Bindings;
+    private volatile bool _bindingsDirty = true;
+    private readonly HashSet<int> _bound = new();          // keys we changed on the keyboard
+    private readonly List<int> _resets = new();            // keys to put back to themselves
+
+    /// <summary>Send the bindings again; <paramref name="reset"/> are keys whose binding was removed.</summary>
+    public void UpdateBindings(IEnumerable<int> reset = null)
+    {
+        if (reset != null) lock (_resets) _resets.AddRange(reset);
+        _bindingsDirty = true;
+        _signal.Set();
+    }
+
+    private void SendBindings()
+    {
+        List<int> resets;
+        lock (_resets) { resets = _resets.Distinct().ToList(); _resets.Clear(); }
+        foreach (int src in resets) { Remap(src, src); _bound.Remove(src); }
+        var all = Bindings?.Invoke();
+        if (all == null) return;
+        foreach (var (src, b) in all)
+        {
+            bool ok = b.Type == "combo" ? Combo(src, b.Keys) : Remap(src, b.Code);
+            if (ok) _bound.Add(src);
+        }
+        if (all.Count + resets.Count > 0) Log.Info($"Keyboard: {all.Count} key binding(s) sent, {resets.Count} reset");
+    }
+
+    /// <summary>02 51 20 src 00 lo hi — the key now acts as <paramref name="code"/> (same code = default).</summary>
+    private bool Remap(int src, int code)
+    {
+        if (src <= 0 || code <= 0) return false;
+        return Command(new byte[] { 0x02, 0x51, 0x20, (byte)src, 0x00, (byte)code, (byte)(code >> 8) });
+    }
+
+    /// <summary>Key combo in the key's macro slot: header 51 18 02 00 src, then 53-records (code, 2=down / 1=up)
+    /// for every key down in order, up in reverse order, ending with FF. Format from G-Helper; not saved.</summary>
+    private bool Combo(int src, List<int> keys)
+    {
+        if (keys == null || keys.Count == 0) return false;
+        if (!Command(new byte[] { 0x02, 0x51, 0x18, 0x02, 0x00, (byte)src })) return false;
+        var records = new List<byte[]>();
+        foreach (int k in keys) records.Add(new byte[] { (byte)k, 2, 0, 0 });
+        for (int i = keys.Count - 1; i >= 0; i--) records.Add(new byte[] { (byte)keys[i], 1, 0, 0 });
+        records.Add(new byte[] { 0xFF, 0, 0, 0 });
+        for (int s = 0; s < records.Count; s += 4)
+        {
+            int n = Math.Min(4, records.Count - s);
+            var p = new List<byte> { 0x02, 0x53, (byte)src, (byte)n, (byte)(s == 0 ? 0 : 1) };
+            for (int i = 0; i < n; i++) p.AddRange(records[s + i]);
+            if (!Command(p.ToArray())) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Writes one packet and waits for the keyboard's answer to it.</summary>
+    private bool Command(byte[] data)
+    {
+        var b = new byte[64];
+        Array.Copy(data, b, data.Length);
+        _stream.Write(b);
+        for (int i = 0; i < 6; i++)
+        {
+            byte[] r;
+            try { r = _stream.Read(); } catch (TimeoutException) { continue; }
+            if (r.Length < 3) continue;
+            if (r[1] == 0xFF && r[2] == 0xAA) { Log.Warn($"Keyboard refused {data[1]:X2} {data[2]:X2}"); return false; }
+            if (r[1] == data[1] && (data[1] == 0x53 || r[2] == data[2])) return true;
+        }
+        Log.Warn($"Keyboard: no answer to {data[1]:X2} {data[2]:X2}");
+        return false;
     }
 
     private void Close()

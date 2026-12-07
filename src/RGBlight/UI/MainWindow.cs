@@ -71,6 +71,8 @@ public sealed class MainWindow : FluentWindow
         _fx.Changed += () => _host.Touch();
         _host.ThemeSwitched += Reload;
         _host.Engine.FixturesChanged += OnFixtures;
+        if (_host.Keyboard != null) _host.Keyboard.InfoChanged += OnFixtures; // battery on the tiles
+        if (_host.Mouse != null) _host.Mouse.InfoChanged += OnFixtures;
         _timer.Tick += (_, _) => ShowStatus();
         _timer.Start();
         Closed += (_, _) =>
@@ -78,6 +80,8 @@ public sealed class MainWindow : FluentWindow
             _timer.Stop();
             _host.ThemeSwitched -= Reload;
             _host.Engine.FixturesChanged -= OnFixtures;
+            if (_host.Keyboard != null) _host.Keyboard.InfoChanged -= OnFixtures;
+            if (_host.Mouse != null) _host.Mouse.InfoChanged -= OnFixtures;
             foreach (var w in _open.Values.ToList()) w.Close();
             _layout?.Close();
             lock (Engine.Sync) _host.Config.Save();
@@ -189,6 +193,9 @@ public sealed class MainWindow : FluentWindow
             var ic = Ui.Icon(icon, 24); ic.HorizontalAlignment = HorizontalAlignment.Center;
             p.Children.Add(ic);
             var t = Ui.Text(label, 12.5); t.TextAlignment = TextAlignment.Center; t.Margin = new Thickness(0, 5, 0, 0);
+            string battery = f.Kind == FixtureKind.Matrix && f.Id == "orgb:ROG OMNI RECEIVER:Keyboard" && _host.Keyboard?.Info is { } ki ? $" · %{ki.Battery}"
+                           : f.Kind == FixtureKind.Mouse && _host.Mouse?.Info is { } mi ? $" · %{mi.Battery}" : "";
+            t.Text += battery;
             p.Children.Add(t);
             _devices.Children.Add(Ui.Tile(p, () => OpenDevice(f)));
         }

@@ -104,6 +104,8 @@ public class AppConfig
     /// <summary>Per-device frame-rate caps (OpenRGB device key → fps). Slow links (wireless LampArray
     /// keyboards) look smoother with fewer, evenly spaced frames than with dropped ones.</summary>
     public Dictionary<string, int> DeviceFps { get; set; } = new();
+    /// <summary>Keyboard key bindings: source wire code (decimal string) → what the key does.</summary>
+    public Dictionary<string, KeyBinding> KeyBindings { get; set; } = new();
     public string ActiveTheme { get; set; } = "Akış";
     public List<Theme> Themes { get; set; } = new();
     public Dictionary<string, FixtureLayout> Layout { get; set; } = new();
