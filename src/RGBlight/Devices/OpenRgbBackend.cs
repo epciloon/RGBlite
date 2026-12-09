@@ -37,7 +37,7 @@ public sealed class OpenRgbBackend : ILightBackend
     private volatile bool _forceResend;
 
     public string Name => "OpenRGB";
-    public string Status { get; private set; } = "Başlatılıyor…";
+    public string Status { get; private set; } = L.T("Başlatılıyor…");
     public IReadOnlyList<Fixture> Fixtures => _fixtures;
     public event Action FixturesChanged;
 
@@ -135,7 +135,7 @@ public sealed class OpenRgbBackend : ILightBackend
             catch (Exception ex)
             {
                 Log.Error("OpenRGB backend error", ex);
-                Status = "Bağlantı koptu, yeniden deneniyor…";
+                Status = L.T("Bağlantı koptu, yeniden deneniyor…");
                 DisposeClient();
                 _signal.WaitOne(2000);
             }
@@ -179,7 +179,7 @@ public sealed class OpenRgbBackend : ILightBackend
         {
             if (!StartServer()) return false;
             for (int i = 0; i < 40 && !PortOpen(); i++) Thread.Sleep(250);
-            if (!PortOpen()) { Status = "OpenRGB sunucusu açılmadı"; return false; }
+            if (!PortOpen()) { Status = L.T("OpenRGB sunucusu açılmadı"); return false; }
             Thread.Sleep(1500); // let detection finish
         }
 
@@ -188,7 +188,7 @@ public sealed class OpenRgbBackend : ILightBackend
 
         // The server accepts connections while device detection is still running (an elevated server
         // probing SMBus takes a few seconds), so wait until the device count stops changing.
-        Status = "Cihazlar aranıyor…";
+        Status = L.T("Cihazlar aranıyor…");
         int last = -1, stable = 0;
         for (int i = 0; i < 30 && stable < 3; i++)
         {
@@ -265,7 +265,7 @@ public sealed class OpenRgbBackend : ILightBackend
                     // Unsized ARGB header: show it so the user can set its LED count.
                     list.Add(new Fixture
                     {
-                        Id = $"orgb:{devKey}:{zone.Name}", Name = $"{devLabel} – {zone.Name} (LED sayısı 0)",
+                        Id = $"orgb:{devKey}:{zone.Name}", Name = L.F("{0} – {1} (LED sayısı 0)", devLabel, zone.Name),
                         Kind = FixtureKind.Linear, LedCount = 0, LedNames = Array.Empty<string>(), Resizable = true,
                         MaxLeds = (int)zone.LedsMax, Tag = new ZoneTag(d, z, offset, dev.Name, zone.Name, devKey), Colors = Array.Empty<Rgb>(),
                     });
@@ -275,7 +275,7 @@ public sealed class OpenRgbBackend : ILightBackend
         }
 
         lock (Engine.Sync) _fixtures = list;
-        Status = $"Bağlı: {_devices.Length} cihaz";
+        Status = L.F("Bağlı: {0} cihaz", _devices.Length);
         Log.Info($"OpenRGB connected, devices: {string.Join(", ", _devices.Select(x => $"{x.Name} ({x.Leds.Length} LED)"))}");
         _reclaims = 0;
         ScheduleReclaim();
@@ -378,12 +378,12 @@ public sealed class OpenRgbBackend : ILightBackend
         }
         if (exe == null || (_server == null && PortOpen()))
         {
-            Status = "LED sayısı değiştirilemedi: OpenRGB başka bir yerden çalışıyor";
+            Status = L.T("LED sayısı değiştirilemedi: OpenRGB başka bir yerden çalışıyor");
             Log.Warn(Status);
             return;
         }
 
-        Status = "LED sayıları ayarlanıyor…";
+        Status = L.T("LED sayıları ayarlanıyor…");
         // Map names to the current device/zone indices before the client goes away.
         var args = new List<string> { "--noautoconnect" };
         foreach (var it in items)
@@ -423,13 +423,13 @@ public sealed class OpenRgbBackend : ILightBackend
     {
         if (TaskExists())
         {
-            Status = "OpenRGB sunucusu (yönetici) başlatılıyor…";
+            Status = L.T("OpenRGB sunucusu (yönetici) başlatılıyor…");
             if (Schtasks("/Run", "/TN", ServerTask) == 0) { _startedViaTask = true; Log.Info("OpenRGB server started via scheduled task (elevated)"); return true; }
             Log.Warn("Starting OpenRGB task failed, falling back to an unprivileged server (no RAM)");
         }
         string exe = ResolveOpenRgbPath();
-        if (exe == null) { Status = "OpenRGB.exe bulunamadı"; Log.Warn(Status); return false; }
-        Status = "OpenRGB sunucusu başlatılıyor…";
+        if (exe == null) { Status = L.T("OpenRGB.exe bulunamadı"); Log.Warn("OpenRGB.exe not found"); return false; }
+        Status = L.T("OpenRGB sunucusu başlatılıyor…");
         _server = RunOpenRgb(exe, new[] { "--server", "--noautoconnect", "--server-port", _cfg.OpenRgbPort.ToString() }, waitMs: 0);
         return _server != null;
     }

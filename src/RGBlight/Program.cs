@@ -22,6 +22,11 @@ internal static class Program
         }
         using var mutex = new Mutex(true, @"Local\RGBlite.SingleInstance", out bool created);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RGBlite.Show");
+        // Language restart (tray menu): wait until the old instance has exited.
+        if (!created && args.Contains("--restart"))
+        {
+            try { created = mutex.WaitOne(15000); } catch (AbandonedMutexException) { created = true; }
+        }
         if (!created)
         {
             if (!args.Contains("--autostart")) show.Set(); // already running: ask that instance to open its window
@@ -29,7 +34,12 @@ internal static class Program
         }
 
         bool autostart = args.Contains("--autostart");
-        if (autostart && !AppConfig.Load().AutoStart) return;
+        L.Init("auto"); // default names in a fresh config follow the Windows language
+        var startConfig = AppConfig.Load();
+        L.Init(startConfig.Language);
+        int lang = Array.IndexOf(args, "--lang"); // developer aid: try a language without saving it
+        if (lang >= 0 && lang + 1 < args.Length) L.Init(args[lang + 1]);
+        if (autostart && !startConfig.AutoStart) return;
 
         // Get told about shutdown before OpenRGB (default level 0x280) is closed, so we can still turn the lights off.
         SetProcessShutdownParameters(0x3FF, 0);

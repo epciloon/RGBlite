@@ -52,7 +52,7 @@ public class FixtureTheme
 
 public class Theme
 {
-    public string Name { get; set; } = "Yeni tema";
+    public string Name { get; set; } = L.T("Yeni tema");
     public EffectSpec Global { get; set; } = new();
     /// <summary>Master brightness 0..100.</summary>
     public int Brightness { get; set; } = 100;
@@ -97,6 +97,8 @@ public class AppConfig
     public bool EnableMouse { get; set; } = true;
     /// <summary>Checked when the logon task starts us with --autostart; false = exit right away.</summary>
     public bool AutoStart { get; set; } = true;
+    /// <summary>UI language: "auto" (Turkish when Windows is Turkish, otherwise English), "tr" or "en".</summary>
+    public string Language { get; set; } = "auto";
     /// <summary>Drive the Scope II 96 directly over its receiver (smoother) instead of through OpenRGB.</summary>
     public bool DirectKeyboard { get; set; } = true;
     /// <summary>Frames per second. Twice the wireless keyboard's rate (32 ms per frame), so it takes exactly every second one.</summary>
@@ -106,7 +108,7 @@ public class AppConfig
     public Dictionary<string, int> DeviceFps { get; set; } = new();
     /// <summary>Keyboard key bindings: source wire code (decimal string) → what the key does.</summary>
     public Dictionary<string, KeyBinding> KeyBindings { get; set; } = new();
-    public string ActiveTheme { get; set; } = "Akış";
+    public string ActiveTheme { get; set; } = L.T("Akış");
     public List<Theme> Themes { get; set; } = new();
     public Dictionary<string, FixtureLayout> Layout { get; set; } = new();
 
@@ -172,34 +174,34 @@ public class AppConfig
     {
         yield return new Theme
         {
-            Name = "Akış",
+            Name = L.T("Akış"),
             Global = new EffectSpec { Type = EffectType.RainbowWave, Speed = 1.0, Scale = 1.0, Angle = 0 },
         };
         yield return new Theme
         {
-            Name = "Oyun",
+            Name = L.T("Oyun"),
             Global = new EffectSpec { Type = EffectType.GradientFlow, Colors = new() { "#FF0000", "#FF6A00", "#FF0040" }, Speed = 1.5, Scale = 1.2 },
         };
         yield return new Theme
         {
-            Name = "Çalışma",
+            Name = L.T("Çalışma"),
             Global = new EffectSpec { Type = EffectType.Static, Colors = new() { "#FFFFFF" } },
             Brightness = 70,
         };
         yield return new Theme
         {
-            Name = "Gece",
+            Name = L.T("Gece"),
             Global = new EffectSpec { Type = EffectType.Breathing, Colors = new() { "#6A00FF" }, Speed = 0.4 },
             Brightness = 25,
         };
         yield return new Theme
         {
-            Name = "Yıldızlı gece",
+            Name = L.T("Yıldızlı gece"),
             Global = new EffectSpec { Type = EffectType.StarryNight, Colors = new() { "#FFFFFF", "#7FB8FF", "#B26BFF" }, Speed = 1, Density = 0.35, Size = 0.4 },
         };
         yield return new Theme
         {
-            Name = "Kapalı",
+            Name = L.T("Kapalı"),
             Global = new EffectSpec { Type = EffectType.Off },
         };
     }

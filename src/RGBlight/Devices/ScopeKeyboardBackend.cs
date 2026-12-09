@@ -42,8 +42,8 @@ public sealed class ScopeKeyboardBackend : ILightBackend
     private int _silent; // packets in a row without an answer
     private HidStream _stream;
 
-    public string Name => "Klavye";
-    public string Status { get; private set; } = "Aranıyor…";
+    public string Name => L.T("Klavye");
+    public string Status { get; private set; } = L.T("Aranıyor…");
     public IReadOnlyList<Fixture> Fixtures { get; private set; } = Array.Empty<Fixture>();
     public event Action FixturesChanged;
 
@@ -66,8 +66,8 @@ public sealed class ScopeKeyboardBackend : ILightBackend
             byte[] r;
             try { r = _stream.Read(); } catch (TimeoutException) { continue; }
             if (r.Length < 10 || r[1] != 0x12 || r[2] != 0x01) continue; // late answers to color packets
-            string[] sleep = { "1 dakika", "2 dakika", "3 dakika", "5 dakika", "10 dakika" };
-            Info = new KeyboardInfo(r[6], r[9] == 1, r[7] < sleep.Length ? sleep[r[7]] : "kapalı");
+            string[] sleep = { L.T("1 dakika"), L.T("2 dakika"), L.T("3 dakika"), L.T("5 dakika"), L.T("10 dakika") };
+            Info = new KeyboardInfo(r[6], r[9] == 1, r[7] < sleep.Length ? sleep[r[7]] : L.T("kapalı"));
             InfoChanged?.Invoke();
             return;
         }
@@ -148,7 +148,7 @@ public sealed class ScopeKeyboardBackend : ILightBackend
                 if (_silent == 0 && Environment.TickCount64 >= _nextInfo) { _nextInfo = Environment.TickCount64 + 60_000; ReadInfo(); }
 
                 // Asleep, switched off or on the cable: ask only now and then.
-                if (_silent >= 4) { Status = "Yanıt yok (uyuyor ya da kabloda)"; Thread.Sleep(700); _full = true; }
+                if (_silent >= 4) { Status = L.T("Yanıt yok (uyuyor ya da kabloda)"); Thread.Sleep(700); _full = true; }
 
                 // Engine frames come twice as often as the keyboard can show them: take every second one,
                 // or whatever is there when no more arrive (static theme).
@@ -171,7 +171,7 @@ public sealed class ScopeKeyboardBackend : ILightBackend
             {
                 Log.Warn($"Keyboard: {ex.GetType().Name}: {ex.Message} — reconnecting");
                 Close();
-                Status = "Bağlantı koptu, yeniden aranıyor…";
+                Status = L.T("Bağlantı koptu, yeniden aranıyor…");
                 _signal.WaitOne(1500);
             }
         }
@@ -202,7 +202,7 @@ public sealed class ScopeKeyboardBackend : ILightBackend
             }
             if (_silent >= 4) _release = true; // woke up or came back from the cable
             if (_silent > 0) { _silent = 0; _full = true; }
-            Status = "Bağlı (kablosuz)";
+            Status = L.T("Bağlı (kablosuz)");
             for (int i = 0; i < n; i++) _shown[leds[s + i]] = frame[leds[s + i]];
         }
         return leds.Count > 0;
@@ -228,11 +228,11 @@ public sealed class ScopeKeyboardBackend : ILightBackend
         var target = serial == null ? null : omni.FirstOrDefault(d => d.DevicePath.Contains("mi_02&col02", StringComparison.OrdinalIgnoreCase) && Serial(d) == serial);
         if (target == null)
         {
-            Status = "Alıcı bulunamadı";
+            Status = L.T("Alıcı bulunamadı");
             if (Fixtures.Count > 0) { lock (Engine.Sync) Fixtures = Array.Empty<Fixture>(); FixturesChanged?.Invoke(); }
             return false;
         }
-        if (!target.TryOpen(out _stream)) { Status = "Klavye açılamadı"; _stream = null; return false; }
+        if (!target.TryOpen(out _stream)) { Status = L.T("Klavye açılamadı"); _stream = null; return false; }
         _stream.ReadTimeout = 100;
         _stream.WriteTimeout = 500;
         _lampPath = lamp.DevicePath;

@@ -21,48 +21,48 @@ public sealed record EffectInfo(
 
 public static class EffectCatalog
 {
-    private static readonly ParamDef Speed = new("Speed", "Hız", 0.1, 5, 0.1);
+    private static readonly ParamDef Speed = new("Speed", L.T("Hız"), 0.1, 5, 0.1);
     // Stored as repetitions across the scene (more = thinner bands); shown as thickness: left thin, right thick.
-    private static readonly ParamDef Scale = new("Scale", "Dalga kalınlığı", 0.2, 5, 0.1, Invert: true);
-    private static readonly ParamDef Angle = new("Angle", "Akış yönü (°)", 0, 345, 15, "0");
+    private static readonly ParamDef Scale = new("Scale", L.T("Dalga kalınlığı"), 0.2, 5, 0.1, Invert: true);
+    private static readonly ParamDef Angle = new("Angle", L.T("Akış yönü (°)"), 0, 345, 15, "0");
     private static ParamDef Density(string label) => new("Density", label, 0.05, 1, 0.05, "0.00");
     private static ParamDef Size(string label) => new("Size", label, 0, 1, 0.05, "0.00");
 
     public static readonly EffectInfo[] All =
     {
-        new(EffectType.Static, "Sabit", "Tek renk, hareket yok.", 1, 1, new[] { "#00A0FF" }, Array.Empty<ParamDef>()),
-        new(EffectType.Breathing, "Nefes", "Renk yavaşça yanıp söner; birden fazla renk seçilirse her nefeste sıradakine geçer.",
+        new(EffectType.Static, L.T("Sabit"), L.T("Tek renk, hareket yok."), 1, 1, new[] { "#00A0FF" }, Array.Empty<ParamDef>()),
+        new(EffectType.Breathing, L.T("Nefes"), L.T("Renk yavaşça yanıp söner; birden fazla renk seçilirse her nefeste sıradakine geçer."),
             1, 8, new[] { "#00A0FF" }, new[] { Speed }),
-        new(EffectType.Spectrum, "Renk döngüsü", "Tüm cihazlar birlikte gökkuşağı renkleri arasında döner.", 0, 0, Array.Empty<string>(), new[] { Speed }),
-        new(EffectType.RainbowWave, "Gökkuşağı akışı", "Gökkuşağı sahne boyunca akar: kasadan klavyeye, oradan fareye.",
+        new(EffectType.Spectrum, L.T("Renk döngüsü"), L.T("Tüm cihazlar birlikte gökkuşağı renkleri arasında döner."), 0, 0, Array.Empty<string>(), new[] { Speed }),
+        new(EffectType.RainbowWave, L.T("Gökkuşağı akışı"), L.T("Gökkuşağı sahne boyunca akar: kasadan klavyeye, oradan fareye."),
             0, 0, Array.Empty<string>(), new[] { Speed, Scale, Angle }),
-        new(EffectType.GradientFlow, "Renk akışı", "Seçtiğiniz renkler yumuşak geçişlerle sahne boyunca akar.",
+        new(EffectType.GradientFlow, L.T("Renk akışı"), L.T("Seçtiğiniz renkler yumuşak geçişlerle sahne boyunca akar."),
             2, 8, new[] { "#FF0040", "#FF8A00", "#7A00FF" }, new[] { Speed, Scale, Angle }),
-        new(EffectType.StarryNight, "Yıldızlı gece", "Gece gökyüzü: her LED rastgele anlarda yıldız gibi parlayıp söner.",
-            1, 6, new[] { "#FFFFFF", "#7FB8FF", "#B26BFF" }, new[] { Speed, Density("Yıldız yoğunluğu"), Size("Parlama süresi") }),
-        new(EffectType.Comet, "Kuyruklu yıldız", "Parlak bir baş ve sönümlenen kuyruk sahne boyunca kayar.",
-            1, 4, new[] { "#00D0FF", "#FF3DCB" }, new[] { Speed, Density("Yıldız sayısı"), Size("Kuyruk uzunluğu"), Angle }),
-        new(EffectType.FlashDash, "Flaş ve koşu", "İki hızlı flaşın ardından ışık sahne boyunca koşar; her turda renk değişir.",
+        new(EffectType.StarryNight, L.T("Yıldızlı gece"), L.T("Gece gökyüzü: her LED rastgele anlarda yıldız gibi parlayıp söner."),
+            1, 6, new[] { "#FFFFFF", "#7FB8FF", "#B26BFF" }, new[] { Speed, Density(L.T("Yıldız yoğunluğu")), Size(L.T("Parlama süresi")) }),
+        new(EffectType.Comet, L.T("Kuyruklu yıldız"), L.T("Parlak bir baş ve sönümlenen kuyruk sahne boyunca kayar."),
+            1, 4, new[] { "#00D0FF", "#FF3DCB" }, new[] { Speed, Density(L.T("Yıldız sayısı")), Size(L.T("Kuyruk uzunluğu")), Angle }),
+        new(EffectType.FlashDash, L.T("Flaş ve koşu"), L.T("İki hızlı flaşın ardından ışık sahne boyunca koşar; her turda renk değişir."),
             1, 6, new[] { "#FF0040", "#00A0FF", "#FFD000" }, new[] { Speed, Angle }),
-        new(EffectType.Yoyo, "Yoyo", "Yumuşak bir ışık bandı yoyo gibi bir uçtan diğerine gidip gelir. İkinci renk arka plandır.",
-            1, 2, new[] { "#FF00A0", "#1A0033" }, new[] { Speed, Size("Işık genişliği"), Angle }),
-        new(EffectType.Strobe, "Çakar", "Kısa, keskin flaşlar; birden fazla renk seçilirse sırayla çakar.",
+        new(EffectType.Yoyo, "Yoyo", L.T("Yumuşak bir ışık bandı yoyo gibi bir uçtan diğerine gidip gelir. İkinci renk arka plandır."),
+            1, 2, new[] { "#FF00A0", "#1A0033" }, new[] { Speed, Size(L.T("Işık genişliği")), Angle }),
+        new(EffectType.Strobe, L.T("Çakar"), L.T("Kısa, keskin flaşlar; birden fazla renk seçilirse sırayla çakar."),
             1, 6, new[] { "#FFFFFF" }, new[] { Speed }),
-        new(EffectType.Rain, "Yağmur", "Damlalar yukarıdan aşağıya süzülür; her sütun kendi zamanlamasıyla.",
-            1, 6, new[] { "#00A0FF", "#00FFD0" }, new[] { Speed, Density("Yağmur yoğunluğu"), Size("Damla uzunluğu") }),
-        new(EffectType.Ripple, "Halka dalgası", "Sahnenin ortasından dışa doğru renkli halkalar yayılır.",
-            1, 6, new[] { "#FF0080", "#00C8FF", "#8A00FF" }, new[] { Speed, new ParamDef("Scale", "Halka sıklığı", 0.2, 5, 0.1) }),
-        new(EffectType.Fire, "Ateş", "Titreşen alevler; aşağıda daha sıcak ve parlak. Renkler koyudan açığa sıralanır.",
+        new(EffectType.Rain, L.T("Yağmur"), L.T("Damlalar yukarıdan aşağıya süzülür; her sütun kendi zamanlamasıyla."),
+            1, 6, new[] { "#00A0FF", "#00FFD0" }, new[] { Speed, Density(L.T("Yağmur yoğunluğu")), Size(L.T("Damla uzunluğu")) }),
+        new(EffectType.Ripple, L.T("Halka dalgası"), L.T("Sahnenin ortasından dışa doğru renkli halkalar yayılır."),
+            1, 6, new[] { "#FF0080", "#00C8FF", "#8A00FF" }, new[] { Speed, new ParamDef("Scale", L.T("Halka sıklığı"), 0.2, 5, 0.1) }),
+        new(EffectType.Fire, L.T("Ateş"), L.T("Titreşen alevler; aşağıda daha sıcak ve parlak. Renkler koyudan açığa sıralanır."),
             2, 4, new[] { "#B00000", "#FF5A00", "#FFD040" }, new[] { Speed }),
-        new(EffectType.Aurora, "Kuzey ışıkları", "Yavaşça dalgalanan, gökyüzündeki aurora gibi renk perdeleri.",
+        new(EffectType.Aurora, L.T("Kuzey ışıkları"), L.T("Yavaşça dalgalanan, gökyüzündeki aurora gibi renk perdeleri."),
             2, 5, new[] { "#00FF9C", "#00B4FF", "#8A2BE2" }, new[] { Speed }),
-        new(EffectType.RotatingRainbow, "Dönen gökkuşağı", "Gökkuşağı sahnenin merkezi etrafında döner.",
-            0, 0, Array.Empty<string>(), new[] { Speed, new ParamDef("Scale", "Tekrar sayısı", 1, 5, 1, "0") }),
-        new(EffectType.Heartbeat, "Kalp atışı", "Kalp ritminde çift vuruşlu nabız.",
+        new(EffectType.RotatingRainbow, L.T("Dönen gökkuşağı"), L.T("Gökkuşağı sahnenin merkezi etrafında döner."),
+            0, 0, Array.Empty<string>(), new[] { Speed, new ParamDef("Scale", L.T("Tekrar sayısı"), 1, 5, 1, "0") }),
+        new(EffectType.Heartbeat, L.T("Kalp atışı"), L.T("Kalp ritminde çift vuruşlu nabız."),
             1, 1, new[] { "#FF0030" }, new[] { Speed }),
-        new(EffectType.Screen, "Ekran rengi", "Işıklar ekrandaki oyun ya da videonun renklerini izler: soldaki cihazlar ekranın solunu, klavye alt yarısını.",
-            0, 0, Array.Empty<string>(), new[] { new ParamDef("Speed", "Tepki hızı", 0.2, 5, 0.1), new ParamDef("Scale", "Parlaklık", 0.5, 3, 0.1), new ParamDef("Density", "Canlılık", 0, 1, 0.05, "0.00"), Size("Yumuşaklık") }),
-        new(EffectType.Off, "Kapalı", "Işıklar kapalı.", 0, 0, Array.Empty<string>(), Array.Empty<ParamDef>()),
+        new(EffectType.Screen, L.T("Ekran rengi"), L.T("Işıklar ekrandaki oyun ya da videonun renklerini izler: soldaki cihazlar ekranın solunu, klavye alt yarısını."),
+            0, 0, Array.Empty<string>(), new[] { new ParamDef("Speed", L.T("Tepki hızı"), 0.2, 5, 0.1), new ParamDef("Scale", L.T("Parlaklık"), 0.5, 3, 0.1), new ParamDef("Density", L.T("Canlılık"), 0, 1, 0.05, "0.00"), Size(L.T("Yumuşaklık")) }),
+        new(EffectType.Off, L.T("Kapalı"), L.T("Işıklar kapalı."), 0, 0, Array.Empty<string>(), Array.Empty<ParamDef>()),
     };
 
     public static EffectInfo Get(EffectType t) => All.FirstOrDefault(e => e.Type == t) ?? All[0];

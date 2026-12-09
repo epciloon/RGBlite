@@ -74,7 +74,7 @@ public sealed class ColorPickerWindow : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         row.Children.Add(_swatch);
         row.Children.Add(_hex);
-        var ok = new Wpf.Ui.Controls.Button { Content = "Tamam", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(8, 0, 0, 0) };
+        var ok = new Wpf.Ui.Controls.Button { Content = L.T("Tamam"), Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(8, 0, 0, 0) };
         ok.Click += (_, _) => Commit();
         row.Children.Add(ok);
 

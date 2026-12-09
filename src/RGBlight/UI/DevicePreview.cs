@@ -126,7 +126,7 @@ public sealed class DevicePreview : FrameworkElement
             {
                 var r = new Rect(ox + k.X * u + 2, oy + k.Y * u + 2, k.W * u - 4, k.H * u - 4);
                 Geometry g = k.Leds[0] == 17 ? new EllipseGeometry(r) : new RectangleGeometry(r, 3, 3);
-                _parts.Add(new Part(Freeze(g), k.Leds, k.Label, new Point(r.X + r.Width / 2, r.Y + r.Height / 2)));
+                _parts.Add(new Part(Freeze(g), k.Leds, L.T(k.Label), new Point(r.X + r.Width / 2, r.Y + r.Height / 2)));
             }
             return;
         }
@@ -180,9 +180,9 @@ public sealed class DevicePreview : FrameworkElement
         _outline = Freeze(group);
         void Add(Rect r, double rad, int led, string label) =>
             _parts.Add(new Part(Freeze(new RectangleGeometry(r, rad, rad)), new[] { led }, label, new Point(r.X + r.Width / 2, r.Y + r.Height / 2)));
-        Add(new Rect(P(0.44, 0.09), P(0.56, 0.25)), 6, 1, "Tekerlek");
+        Add(new Rect(P(0.44, 0.09), P(0.56, 0.25)), 6, 1, L.T("Tekerlek"));
         Add(new Rect(P(0.38, 0.62), P(0.62, 0.75)), mw * 0.12, 0, "Logo");
-        Add(new Rect(P(0.24, 0.925), P(0.76, 0.96)), 5, 2, "Alt ışık");
+        Add(new Rect(P(0.24, 0.925), P(0.76, 0.96)), 5, 2, L.T("Alt ışık"));
     }
 
     // ---- painting --------------------------------------------------------------------------------

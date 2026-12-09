@@ -34,35 +34,35 @@ public sealed class MainWindow : FluentWindow
 
         var root = new StackPanel();
         var more = Ui.Button(null, "MoreHorizontal24", () => { });
-        more.Margin = new Thickness(0); more.ToolTip = "Temaları düzenle";
+        more.Margin = new Thickness(0); more.ToolTip = L.T("Temaları düzenle");
         more.ContextMenu = new ContextMenu();
         void Menu(string t, Action a) { var m = new MenuItem { Header = t }; m.Click += (_, _) => a(); more.ContextMenu.Items.Add(m); }
-        Menu("Yeni tema", NewTheme); Menu("Kopyala", CopyTheme); Menu("Yeniden adlandır", RenameTheme); Menu("Sil", DeleteTheme);
+        Menu(L.T("Yeni tema"), NewTheme); Menu(L.T("Kopyala"), CopyTheme); Menu(L.T("Yeniden adlandır"), RenameTheme); Menu(L.T("Sil"), DeleteTheme);
         more.Click += (_, _) => { more.ContextMenu.PlacementTarget = more; more.ContextMenu.IsOpen = true; };
         root.Children.Add(Ui.Section("Color24", _themeTitle, more));
         root.Children.Add(_themes);
 
-        root.Children.Add(Ui.Section("Sparkle24", Ui.Text("Efekt")));
+        root.Children.Add(Ui.Section("Sparkle24", Ui.Text(L.T("Efekt"))));
         root.Children.Add(_fx);
 
-        root.Children.Add(Ui.Section("WeatherSunny24", Ui.Text("Parlaklık"), _brightnessText));
+        root.Children.Add(Ui.Section("WeatherSunny24", Ui.Text(L.T("Parlaklık")), _brightnessText));
         root.Children.Add(_brightness);
 
-        root.Children.Add(Ui.Section("DeveloperBoard24", Ui.Text("Cihazlar")));
+        root.Children.Add(Ui.Section("DeveloperBoard24", Ui.Text(L.T("Cihazlar"))));
         root.Children.Add(_devices);
 
         var checks = new DockPanel { Margin = new Thickness(0, 10, 0, 8), LastChildFill = false };
-        var auto = new CheckBox { Content = "Windows ile başlat", IsChecked = host.Config.AutoStart && Startup.TaskInstalled, IsEnabled = Startup.TaskInstalled };
+        var auto = new CheckBox { Content = L.T("Windows ile başlat"), IsChecked = host.Config.AutoStart && Startup.TaskInstalled, IsEnabled = Startup.TaskInstalled };
         auto.Click += (_, _) => { host.Config.AutoStart = auto.IsChecked == true; host.Touch(); };
-        var pause = new CheckBox { Content = "Duraklat", IsChecked = host.Engine.Paused };
+        var pause = new CheckBox { Content = L.T("Duraklat"), IsChecked = host.Engine.Paused };
         pause.Click += (_, _) => { if (host.Engine.Paused != (pause.IsChecked == true)) host.TogglePause(); };
         DockPanel.SetDock(pause, Dock.Right);
         checks.Children.Add(auto); checks.Children.Add(pause);
         root.Children.Add(checks);
 
         var buttons = new UniformGrid { Columns = 2 };
-        buttons.Children.Add(Ui.Button("Yerleşim", "ArrowMove24", OpenLayout));
-        buttons.Children.Add(Ui.Button("Çıkış", "Power24", host.Exit));
+        buttons.Children.Add(Ui.Button(L.T("Yerleşim"), "ArrowMove24", OpenLayout));
+        buttons.Children.Add(Ui.Button(L.T("Çıkış"), "Power24", host.Exit));
         root.Children.Add(buttons);
         _status.Margin = new Thickness(2, 10, 0, 0);
         root.Children.Add(_status);
@@ -104,7 +104,7 @@ public sealed class MainWindow : FluentWindow
     private void Reload()
     {
         var cur = Current;
-        _themeTitle.Text = "Tema: " + cur.Name;
+        _themeTitle.Text = L.T("Tema: ") + cur.Name;
         _themes.Children.Clear();
         foreach (var t in _host.Config.Themes.ToList())
         {
@@ -120,11 +120,11 @@ public sealed class MainWindow : FluentWindow
             _themes.Children.Add(tile);
         }
         _fx.Bind(cur.Global);
-        _brightnessText.Text = $"%{cur.Brightness}";
+        _brightnessText.Text = L.Pct(cur.Brightness);
         _brightness.Content = Ui.Slider(0, 100, 1, cur.Brightness, v =>
         {
             lock (Engine.Sync) cur.Brightness = (int)v;
-            _brightnessText.Text = $"%{(int)v}";
+            _brightnessText.Text = L.Pct((int)v);
             _host.Touch();
         });
     }
@@ -193,8 +193,8 @@ public sealed class MainWindow : FluentWindow
             var ic = Ui.Icon(icon, 24); ic.HorizontalAlignment = HorizontalAlignment.Center;
             p.Children.Add(ic);
             var t = Ui.Text(label, 12.5); t.TextAlignment = TextAlignment.Center; t.Margin = new Thickness(0, 5, 0, 0);
-            string battery = f.Kind == FixtureKind.Matrix && f.Id == "orgb:ROG OMNI RECEIVER:Keyboard" && _host.Keyboard?.Info is { } ki ? $" · %{ki.Battery}"
-                           : f.Kind == FixtureKind.Mouse && _host.Mouse?.Info is { } mi ? $" · %{mi.Battery}" : "";
+            string battery = f.Kind == FixtureKind.Matrix && f.Id == "orgb:ROG OMNI RECEIVER:Keyboard" && _host.Keyboard?.Info is { } ki ? " · " + L.Pct(ki.Battery)
+                           : f.Kind == FixtureKind.Mouse && _host.Mouse?.Info is { } mi ? " · " + L.Pct(mi.Battery) : "";
             t.Text += battery;
             p.Children.Add(t);
             _devices.Children.Add(Ui.Tile(p, () => OpenDevice(f)));
@@ -244,16 +244,16 @@ public sealed class MainWindow : FluentWindow
 
     private void NewTheme()
     {
-        if (Ui.Ask(this, "Yeni tema", Unique("Yeni tema")) is string n)
+        if (Ui.Ask(this, L.T("Yeni tema"), Unique(L.T("Yeni tema"))) is string n)
             Add(new Theme { Name = Unique(n), Global = new EffectSpec { Colors = new List<string> { "#00A0FF" } } });
     }
 
-    private void CopyTheme() { var c = Current; Add(c.Clone(Unique(c.Name + " kopya"))); }
+    private void CopyTheme() { var c = Current; Add(c.Clone(Unique(c.Name + L.T(" kopya")))); }
 
     private void RenameTheme()
     {
         var c = Current;
-        if (Ui.Ask(this, "Yeniden adlandır", c.Name) is not string n || n == c.Name) return;
+        if (Ui.Ask(this, L.T("Yeniden adlandır"), c.Name) is not string n || n == c.Name) return;
         lock (Engine.Sync) { c.Name = Unique(n); _host.Config.ActiveTheme = c.Name; }
         _host.SetTheme(c.Name);
     }
@@ -262,7 +262,7 @@ public sealed class MainWindow : FluentWindow
     {
         if (_host.Config.Themes.Count <= 1) return;
         var c = Current;
-        var box = new Wpf.Ui.Controls.MessageBox { Title = "Temayı sil", Content = $"\"{c.Name}\" teması silinsin mi?", PrimaryButtonText = "Sil", CloseButtonText = "Vazgeç" };
+        var box = new Wpf.Ui.Controls.MessageBox { Title = L.T("Temayı sil"), Content = L.F("\"{0}\" teması silinsin mi?", c.Name), PrimaryButtonText = L.T("Sil"), CloseButtonText = L.T("Vazgeç") };
         if (await box.ShowDialogAsync() != Wpf.Ui.Controls.MessageBoxResult.Primary) return;
         lock (Engine.Sync) _host.Config.Themes.Remove(c);
         _host.SetTheme(_host.Config.Themes[0].Name);

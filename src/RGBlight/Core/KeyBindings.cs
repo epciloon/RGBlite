@@ -35,13 +35,13 @@ public static class KeyCodes
 
     public static readonly (string Name, int Code)[] Media =
     {
-        ("Oynat / duraklat", 0xB7), ("Durdur", 0xB6), ("Sonraki parça", 0xB5), ("Önceki parça", 0xB4),
-        ("Sesi kapat / aç", 0xB8), ("Sesi aç", 0xBB), ("Sesi kıs", 0xBC),
+        (L.T("Oynat / duraklat"), 0xB7), (L.T("Durdur"), 0xB6), (L.T("Sonraki parça"), 0xB5), (L.T("Önceki parça"), 0xB4),
+        (L.T("Sesi kapat / aç"), 0xB8), (L.T("Sesi aç"), 0xBB), (L.T("Sesi kıs"), 0xBC),
     };
 
     public static readonly (string Name, int Code)[] Mouse =
     {
-        ("Sol tık", 0x01F0), ("Sağ tık", 0x01F1), ("Orta tık", 0x01F2), ("Tekerlek yukarı", 0x01E8), ("Tekerlek aşağı", 0x01E9),
+        (L.T("Sol tık"), 0x01F0), (L.T("Sağ tık"), 0x01F1), (L.T("Orta tık"), 0x01F2), (L.T("Tekerlek yukarı"), 0x01E8), (L.T("Tekerlek aşağı"), 0x01E9),
     };
 
     public static readonly (string Name, int Code)[] Modifiers = { ("Ctrl", 0x3A), ("Shift", 0x2C), ("Alt", 0x3C), ("Win", 0x3B) };
@@ -55,13 +55,13 @@ public static class KeyCodes
             if (code == 0 || list.Any(x => x.Item2 == code)) continue;
             string name = k.Label switch
             {
-                "" => null, "⌫" => "Geri sil", "Boşluk" => "Boşluk", _ => k.Label,
+                "" => null, "⌫" => "Geri sil", "Boşluk" => L.T("Boşluk"), _ => k.Label,
             };
             if (name == null) continue;
             // Same legends in two places: say which one.
             if (k.X >= 15 && name.Length <= 3 && name != "Num") name = "Num " + name;
-            if (k.Leds[0] == 82) name = "Sağ Shift";
-            if (k.Leds[0] == 96) name = "Sağ Ctrl";
+            if (k.Leds[0] == 82) name = L.T("Sağ Shift");
+            if (k.Leds[0] == 96) name = L.T("Sağ Ctrl");
             if (k.Leds[0] == 66) name = "Enter";
             if (k.Leds[0] == 87) name = "Num Enter";
             list.Add((name, code));

@@ -27,7 +27,7 @@ public sealed class EffectPanel : UserControl
         foreach (var e in EffectCatalog.All) _combo.Items.Add(e.Name);
         _combo.SelectionChanged += (_, _) => OnPick();
         var root = new StackPanel();
-        root.Children.Add(Ui.Row("Efekt", _combo));
+        root.Children.Add(Ui.Row(L.T("Efekt"), _combo));
         root.Children.Add(_body);
         Content = root;
     }
@@ -67,7 +67,7 @@ public sealed class EffectPanel : UserControl
         if (inherit) return;
         var info = EffectCatalog.Get(_spec.Type);
         _combo.ToolTip = info.Description;
-        if (info.MaxColors > 0) _body.Children.Add(Ui.Row("Renk", ColorRow(info)));
+        if (info.MaxColors > 0) _body.Children.Add(Ui.Row(L.T("Renk"), ColorRow(info)));
         var spec = _spec;
         foreach (var p in info.Params)
         {
@@ -94,7 +94,7 @@ public sealed class EffectPanel : UserControl
         {
             int idx = i;
             var sw = Swatch(Rgb.FromHex(_spec.Colors[i]), 28);
-            sw.ToolTip = _spec.Colors.Count > info.MinColors ? "Tıkla: değiştir · Sağ tık: kaldır" : "Tıkla: değiştir";
+            sw.ToolTip = _spec.Colors.Count > info.MinColors ? L.T("Tıkla: değiştir · Sağ tık: kaldır") : L.T("Tıkla: değiştir");
             sw.MouseLeftButtonUp += (_, _) => Edit(idx, sw);
             sw.MouseRightButtonUp += (_, _) =>
             {
@@ -113,7 +113,7 @@ public sealed class EffectPanel : UserControl
                 Rebuild(false);
                 Changed?.Invoke();
             });
-            add.Width = 28; add.Height = 28; add.Padding = new Thickness(0); add.ToolTip = "Renk ekle";
+            add.Width = 28; add.Height = 28; add.Padding = new Thickness(0); add.ToolTip = L.T("Renk ekle");
             wrap.Children.Add(add);
         }
         return wrap;

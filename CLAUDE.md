@@ -119,6 +119,9 @@ bunların yerine geçecek, az kaynak tüketen bir araç isteniyor.
   Eski `\RGBlight\` görevleri silindi. Proje klasörü, csproj adı ve namespace `RGBlight` kaldı. Geliştirme: `bin\Debug\RGBlite.exe --editor`
   (kurulu kopyayı kapatıp), bitince install.ps1 ile kurulu kopyayı güncelle. Kullanıcı doğruladı: ışıklar çalışıyor, Başlat menüsü
   kısayolu pencereyi açıyor (2026-12-07). Gerçek açılışta kendiliğinden başlama henüz gözlenmedi.
+- Dil (2026-12-09): arayüz Türkçe + İngilizce. Kaynak metin Türkçe, `L.T("…")` İngilizcesini `Core/Strings.cs` sözlüğünden verir
+  (`L.F` biçimli, `L.Pct` yüzde). `AppConfig.Language` auto/tr/en (auto: Windows Türkçeyse Türkçe), tepsi menüsü "Dil / Language" kaydedip
+  yeniden başlatır (`--restart`). Deneme: `--lang en` (kaydetmez). YENİ METİN EKLERKEN sözlüğe İngilizcesini de ekle. Kayıtlı tema/cihaz adları çevrilmez.
 - GitHub (2026-12-09): https://github.com/epciloon/RGBlite, herkese açık, GPL-3.0. Commit yazarı `epciloon` + GitHub noreply adresi (depo git ayarında);
   gerçek e-posta ve alıcı seri numaraları geçmişten temizlendi (yerel yedek dal `backup-before-publish`, GÖNDERME). Notlara seri no / kişisel bilgi yazma.
 - Açık işler: kısayol tuşları, oyun modu.

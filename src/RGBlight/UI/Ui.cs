@@ -112,8 +112,8 @@ internal static class Ui
     public static string Ask(Window owner, string title, string initial)
     {
         var box = new Wpf.Ui.Controls.TextBox { Text = initial, MinWidth = 280 };
-        var ok = new Wpf.Ui.Controls.Button { Content = "Tamam", Appearance = ControlAppearance.Primary, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Wpf.Ui.Controls.Button { Content = "Vazgeç", IsCancel = true };
+        var ok = new Wpf.Ui.Controls.Button { Content = L.T("Tamam"), Appearance = ControlAppearance.Primary, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Wpf.Ui.Controls.Button { Content = L.T("Vazgeç"), IsCancel = true };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         buttons.Children.Add(ok); buttons.Children.Add(cancel);
         var panel = new StackPanel();

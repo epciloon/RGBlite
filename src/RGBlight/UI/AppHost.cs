@@ -72,14 +72,23 @@ public sealed class AppHost : IDisposable
             _menu.Items.Add(item);
         }
         _menu.Items.Add(new WF.ToolStripSeparator());
-        _menu.Items.Add("Aç…", null, (_, _) => OpenWindow());
+        _menu.Items.Add(L.T("Aç…"), null, (_, _) => OpenWindow());
         bool task = Startup.TaskInstalled;
-        var auto = new WF.ToolStripMenuItem((task && Config.AutoStart ? "✓  " : "     ") + (task ? "Windows ile başlat" : "Windows ile başlat (kurulmamış)")) { Enabled = task };
+        var auto = new WF.ToolStripMenuItem((task && Config.AutoStart ? "✓  " : "     ") + (task ? L.T("Windows ile başlat") : L.T("Windows ile başlat (kurulmamış)"))) { Enabled = task };
         auto.Click += (_, _) => { Config.AutoStart = !Config.AutoStart; Config.Save(); };
         _menu.Items.Add(auto);
-        _menu.Items.Add(Engine.Paused ? "Efektleri sürdür" : "Efektleri duraklat", null, (_, _) => TogglePause());
+        _menu.Items.Add(Engine.Paused ? L.T("Efektleri sürdür") : L.T("Efektleri duraklat"), null, (_, _) => TogglePause());
+        // Always shown in both languages, so it can be found whatever the current one is.
+        var lang = new WF.ToolStripMenuItem(L.English ? "Language / Dil" : "Dil / Language");
+        foreach (var (code, text) in new[] { ("auto", L.T("Otomatik (Windows dili)")), ("tr", "Türkçe"), ("en", "English") })
+        {
+            var item = new WF.ToolStripMenuItem((Config.Language == code ? "●  " : "     ") + text);
+            item.Click += (_, _) => SetLanguage(code);
+            lang.DropDownItems.Add(item);
+        }
+        _menu.Items.Add(lang);
         _menu.Items.Add(new WF.ToolStripSeparator());
-        _menu.Items.Add("Çıkış", null, (_, _) => Exit());
+        _menu.Items.Add(L.T("Çıkış"), null, (_, _) => Exit());
     }
 
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
@@ -122,6 +131,17 @@ public sealed class AppHost : IDisposable
     }
 
     public void OpenAllDevices() => _window?.OpenAll();
+
+    /// <summary>Saves the language and restarts the app (texts are chosen once at startup).</summary>
+    private void SetLanguage(string code)
+    {
+        if (Config.Language == code) return;
+        Config.Language = code;
+        lock (Engine.Sync) Config.Save();
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--restart --editor") { UseShellExecute = false }); }
+        catch (Exception ex) { Log.Error("Restart failed", ex); return; }
+        Exit();
+    }
 
     public void Exit()
     {

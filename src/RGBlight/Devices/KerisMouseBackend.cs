@@ -29,7 +29,7 @@ public sealed class KerisMouseBackend : ILightBackend
     private string _connection;
 
     public string Name => "Keris II Origin";
-    public string Status { get; private set; } = "Aranıyor…";
+    public string Status { get; private set; } = L.T("Aranıyor…");
     public IReadOnlyList<Fixture> Fixtures { get; private set; } = Array.Empty<Fixture>();
     public event Action FixturesChanged;
 
@@ -38,7 +38,7 @@ public sealed class KerisMouseBackend : ILightBackend
         _fixture = new Fixture
         {
             Id = "keris2:mouse", Name = "ROG Keris II Origin", Kind = FixtureKind.Mouse, LedCount = 3,
-            LedNames = new[] { "Logo", "Tekerlek", "Alt ışık" }, Colors = new Rgb[3],
+            LedNames = new[] { "Logo", L.T("Tekerlek"), L.T("Alt ışık") }, Colors = new Rgb[3],
         };
         _thread = new Thread(Worker) { IsBackground = true, Name = "Keris backend" };
     }
@@ -117,7 +117,7 @@ public sealed class KerisMouseBackend : ILightBackend
             {
                 Log.Warn($"Keris: {ex.GetType().Name}: {ex.Message} — reconnecting");
                 Close();
-                Status = "Bağlantı koptu, yeniden aranıyor…";
+                Status = L.T("Bağlantı koptu, yeniden aranıyor…");
                 _signal.WaitOne(1000);
             }
         }
@@ -218,14 +218,14 @@ public sealed class KerisMouseBackend : ILightBackend
         if (bat == null || dpi == null || pol == null) return null;
         int slots = prof != null && prof[19] is >= 2 and <= 4 ? prof[19] : 4;
         var values = Enumerable.Range(0, slots).Select(i => (dpi[5 + 4 * i] | dpi[6 + 4 * i] << 8) * 50 + 50).ToArray();
-        string[] sleep = { "1 dakika", "2 dakika", "3 dakika", "5 dakika", "10 dakika" };
+        string[] sleep = { L.T("1 dakika"), L.T("2 dakika"), L.T("3 dakika"), L.T("5 dakika"), L.T("10 dakika") };
         int[] hz = { 125, 250, 500, 1000 };
         int h = pol[13] & 7;
         var col = Query(0x12, 0x04, 0x03);
         var colors = Enumerable.Range(0, slots).Select(i => col == null ? Rgb.Black : new Rgb(col[5 + 3 * i], col[6 + 3 * i], col[7 + 3 * i])).ToArray();
         // Byte 12 counts levels from 1 on this mouse (seen 3 → 4 → 1 while pressing the DPI button, 2026-12-07).
         int active = prof != null && prof[12] >= 1 && prof[12] <= slots ? prof[12] - 1 : -1;
-        return new MouseInfo(bat[5], bat[10] > 0, bat[6] < sleep.Length ? sleep[bat[6]] : "kapalı", values, h < hz.Length ? hz[h] : 0, active, colors);
+        return new MouseInfo(bat[5], bat[10] > 0, bat[6] < sleep.Length ? sleep[bat[6]] : L.T("kapalı"), values, h < hz.Length ? hz[h] : 0, active, colors);
     }
 
     private void SendZone(byte zone, Rgb c)
@@ -249,7 +249,7 @@ public sealed class KerisMouseBackend : ILightBackend
         var wired = all.FirstOrDefault(d => d.ProductID == WiredPid && d.DevicePath.Contains("mi_00", StringComparison.OrdinalIgnoreCase)
                                             && SafeMaxOut(d) == 65);
         HidDevice target = wired;
-        if (target != null) { _reportId = 0x00; _reportLen = 65; _connection = "kablolu"; }
+        if (target != null) { _reportId = 0x00; _reportLen = 65; _connection = L.T("kablolu"); }
         else
         {
             // Two Omni receivers share the PID; the keyboard's one exposes a LampArray (MI_04) interface.
@@ -259,21 +259,21 @@ public sealed class KerisMouseBackend : ILightBackend
             var candidates = omni.Where(d => d.DevicePath.Contains("mi_02&col03", StringComparison.OrdinalIgnoreCase)).ToList();
             target = candidates.FirstOrDefault(d => SafeSerial(d) is string s && !keyboardSerials.Contains(s));
             if (target == null && candidates.Count == 1 && keyboardSerials.Count == 0) target = candidates[0];
-            if (target != null) { _reportId = 0x03; _reportLen = SafeMaxOut(target) > 0 ? SafeMaxOut(target) : 64; _connection = "kablosuz"; }
+            if (target != null) { _reportId = 0x03; _reportLen = SafeMaxOut(target) > 0 ? SafeMaxOut(target) : 64; _connection = L.T("kablosuz"); }
         }
 
         if (target == null)
         {
             if (Fixtures.Count != 0) { Fixtures = Array.Empty<Fixture>(); FixturesChanged?.Invoke(); }
-            Status = "Fare bulunamadı";
+            Status = L.T("Fare bulunamadı");
             return false;
         }
 
-        if (!target.TryOpen(out _stream)) { Status = "Fare açılamadı (başka bir program kullanıyor olabilir)"; _stream = null; return false; }
+        if (!target.TryOpen(out _stream)) { Status = L.T("Fare açılamadı (başka bir program kullanıyor olabilir)"); _stream = null; return false; }
         _stream.ReadTimeout = 50;
         _stream.WriteTimeout = 500;
         _sent = null;
-        Status = $"Bağlı ({_connection})";
+        Status = L.F("Bağlı ({0})", _connection);
         Log.Info($"Keris connected via {_connection}: {target.DevicePath}");
         if (Fixtures.Count == 0) { lock (Engine.Sync) Fixtures = new[] { _fixture }; FixturesChanged?.Invoke(); }
         return true;

@@ -8,7 +8,8 @@ It was written to replace Armoury Crate / Gigabyte Control Center on one specifi
 
 <p align="center"><img src="docs/screenshot.png" width="360" alt="RGBlite main window"></p>
 
-> **Note:** the user interface is in Turkish. The keyboard and mouse drivers support only the devices listed below.
+> **Note:** the interface is in English and Turkish (it follows the Windows language; change it from the tray menu under
+> "Language"). The keyboard and mouse drivers support only the devices listed below.
 
 ## Features
 
@@ -76,5 +77,5 @@ Not affiliated with ASUS, Gigabyte, G.SKILL, Corsair or the OpenRGB project.
 ---
 
 **Türkçe özet:** RGBlite, bir oyun bilgisayarındaki tüm RGB ışıkları (fanlar, RAM, ekran kartı, klavye, fare) tek sahne
-olarak senkron yöneten hafif bir tepsi uygulaması. Arayüz Türkçe. Kurulum için yukarıdaki adımlar: OpenRGB'yi
+olarak senkron yöneten hafif bir tepsi uygulaması. Arayüz Türkçe ve İngilizce (Windows diline göre; tepsi menüsündeki "Dil" ile değişir). Kurulum için yukarıdaki adımlar: OpenRGB'yi
 `tools\OpenRGB` altına çıkar, RAM için PawnIO kur, `tools\install.ps1` çalıştır.

@@ -142,7 +142,7 @@ public sealed class SceneView : FrameworkElement
             }
             if (f.LedCount == 0)
             {
-                var warn = new FormattedText("LED sayısı ayarlanmamış", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, Brushes.Orange, dpi);
+                var warn = new FormattedText(L.T("LED sayısı ayarlanmamış"), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, 11, Brushes.Orange, dpi);
                 dc.DrawText(warn, new Point(rect.X + 4, rect.Y + 4));
             }
         }
